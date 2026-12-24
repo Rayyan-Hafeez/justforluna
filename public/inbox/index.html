@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My little inbox</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#fff9ee">
+<link rel="manifest" href="/inbox/manifest.webmanifest">
+<link rel="icon" href="/inbox/heart.svg">
+<link rel="apple-touch-icon" href="/inbox/heart.png">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#30251d;--red:#b32330}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:2.1rem 1.1rem;color:var(--ink);background:repeating-linear-gradient(90deg,#78979240 0 24px,transparent 24px 48px),repeating-linear-gradient(0deg,#78979240 0 24px,transparent 24px 48px),#eef0e4;font:1rem/1.5 system-ui,sans-serif}
+[hidden]{display:none!important}
+main{width:min(31rem,100%);background:#fff9ed;padding:clamp(1.25rem,6vw,2.35rem);border-radius:12px;box-shadow:0 2px #c7af94,0 5px #f0e1c8,0 9px #704235,0 24px 40px #48302338;position:relative;min-width:0}
+main::before{content:"";position:absolute;width:115px;height:34px;left:calc(50% - 57px);top:-15px;background:repeating-linear-gradient(90deg,#bd223532 0 8px,transparent 8px 16px),repeating-linear-gradient(0deg,#bc2c3230 0 8px,transparent 8px 16px),#ffe2d5bc;transform:rotate(-5deg)}
+h1,h2{font-family:Georgia,serif;font-weight:normal;letter-spacing:-.04em;line-height:1.1}
+h1{font-size:clamp(2.25rem,8vw,3rem);margin:.6rem 0}
+h1 span{color:var(--red)}
+p{margin:1rem 0}
+#status{color:#883338;font-weight:500}
+button,input{font:inherit;border-radius:10px;padding:.78rem .85rem;min-height:46px}
+button{cursor:pointer;border:1px solid #a28775;background:transparent;color:var(--ink);margin:.2rem .25rem .2rem 0}
+button:disabled{cursor:wait;opacity:.63}
+.primary{background:var(--red);border-color:var(--red);color:white;font-weight:600;width:100%}
+input{width:100%;background:#fffdf8;border:1px solid #886854;color:var(--ink);margin:.45rem 0}
+.foot,#ios{font-size:.93rem;color:#715845}
+#ios{border-left:3px solid #ba2a39;padding-left:.75rem}
+h2{font-size:1.7rem;margin:1.5rem 0 .4rem}
+#recent{margin:.65rem 0 0;list-style:none;padding:0}
+li{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;border-top:1px solid #d9cbb6;padding:.8rem 0}
+time{font-size:.85rem;text-align:right;color:#6c513d}
+#refresh{border:none;text-decoration:underline;padding:.35rem .2rem;color:#9d1f27}
+</style>
+</head>
+<body>
+<main>
+ <h1>My little inbox <span>♡</span></h1>
+ <p id="status" role="status">Opening your inbox…</p>
+ <form id="signin" hidden>
+  <label for="code">Private setup link or access key</label>
+  <input id="code" required autocomplete="off" type="password" spellcheck="false">
+  <button class="primary">Open my inbox</button>
+ </form>
+ <section id="owner" hidden>
+  <p id="ios" hidden>On an iPhone or iPad, open this page in Safari. Tap Share, then Add to Home Screen. Launch it from the new icon to enable alerts. If asked, paste the private setup link again.</p>
+  <p>Get a notification each time someone taps “I’m smiling” or “More hearts” in the letter.</p>
+  <button id="on" class="primary">Enable notifications</button>
+  <div id="tools" hidden>
+   <button id="test">Send a test</button>
+   <button id="off">Turn off alerts</button>
+  </div>
+  <p class="foot">Only one device receives push alerts at a time. Enabling another replaces the previous one. Keep this link private.</p>
+  <h2>Recent reactions</h2>
+  <ul id="recent"></ul>
+  <button id="refresh">Refresh</button>
+  <p class="foot">This inbox keeps reactions for 30 days. Times use your device’s time zone.</p>
+ </section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const say=s=>$('#status').textContent=s;
+let ownerKey='',info=null;
+try{ownerKey=localStorage.getItem('access')||''}catch{}
+if(location.hash){ownerKey=location.hash.slice(1);history.replaceState(null,'',location.pathname)}
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const install=ios&&!window.navigator.standalone&&!matchMedia('(display-mode: standalone)').matches;
+const canPush='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const registration=canPush&&!install?navigator.serviceWorker.register('/inbox/sw.js').then(()=>navigator.serviceWorker.ready).catch(()=>null):null;
+async function api(action,params={}){
+ const response=await fetch('/api/alerts',{method:'POST',cache:'no-store',credentials:'omit',
+  headers:{Authorization:'Bearer '+ownerKey,'Content-Type':'application/json'},body:JSON.stringify({action,...params})});
+ if(!response.ok)throw Error(response.status===403?'Use your private setup link to continue.':'Couldn’t connect right now. Try again in a moment.');
+ return response.json();
+}
+function render(data){
+ info=data;
+ $('#owner').hidden=false;
+ $('#signin').hidden=true;
+ $('#tools').hidden=!data.connected;
+ $('#ios').hidden=!install;
+ $('#on').hidden=install||!canPush;
+ $('#on').textContent=data.connected?'Enable on this device':'Enable notifications';
+ const recent=$('#recent');recent.replaceChildren();
+ if(!data.events.length){const li=document.createElement('li');li.textContent='No reactions yet.';recent.append(li)}
+ for(const event of data.events){
+  const li=document.createElement('li'),time=document.createElement('time');
+  li.textContent=event.kind==='smile'?'I’m smiling ♡':'More hearts ♥';
+  time.textContent=new Date(event.time).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'});
+  li.append(time);recent.append(li);
+ }
+}
+function busy(value){document.querySelectorAll('button').forEach(button=>button.disabled=value)}
+async function refresh(){
+ if(!/^[\w-]{43}$/.test(ownerKey)){
+  $('#signin').hidden=false;say('Use your private setup link to continue.');return;
+ }
+ busy(true);
+ try{
+  const data=await api('status');render(data);
+  try{localStorage.setItem('access',ownerKey)}catch{}
+  say(data.connected?'Push alerts are on.':install?'Add this inbox to your home screen.':canPush?'Ready for your permission.':'Open this link in a browser that supports push notifications.');
+ }catch(e){say(e.message);$('#signin').hidden=false}
+ finally{busy(false)}
+}
+$('#signin').onsubmit=e=>{e.preventDefault();ownerKey=$('#code').value.trim().split('#').pop();$('#code').value='';refresh()};
+$('#on').onclick=async()=>{
+ busy(true);
+ try{
+  const allowed=await Notification.requestPermission();
+  if(allowed!=='granted'){say('Allow notifications in your browser’s settings, then try again.');return}
+  say('Connecting your device…');
+  const reg=await registration;
+  if(!reg)throw Error('Open this link in your regular browser and try again.');
+  const key=info.publicKey.replace(/-/g,'+').replace(/_/g,'/');
+  const applicationServerKey=Uint8Array.from(atob(key),c=>c.charCodeAt(0));
+  const subscription=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey});
+  const saved=await api('subscribe',{subscription:subscription.toJSON()});
+  render({...info,connected:true});say(saved.test?'Alerts are on. Check for your test notification.':'Device saved. Tap “Send a test” to check delivery.');
+ }catch(e){say(e.message||'Couldn’t connect this device. Try again.')}
+ finally{busy(false)}
+};
+$('#test').onclick=async()=>{
+ busy(true);
+ try{const r=await api('test');say(r.test?'Test sent. Check the device you enabled.':'Couldn’t send. Enable notifications again.')}
+ catch(e){say(e.message)}finally{busy(false)}
+};
+$('#off').onclick=async()=>{
+ busy(true);
+ try{await api('unsubscribe');render({...info,connected:false});say('Push alerts are off.');if(registration){const reg=await registration;const sub=await reg?.pushManager.getSubscription();await sub?.unsubscribe()}}
+ catch(e){say(e.message)}finally{busy(false)}
+};
+$('#refresh').onclick=refresh;
+navigator.serviceWorker?.addEventListener('message',()=>api('status').then(render).catch(()=>{}));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&info)api('status').then(render).catch(()=>{})});
+refresh();
+</script>
+</body>
+</html>

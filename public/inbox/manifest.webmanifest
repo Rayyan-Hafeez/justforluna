@@ -1,0 +1,1 @@
+{"name":"My little inbox","short_name":"Little inbox","start_url":"/inbox/","scope":"/inbox/","display":"standalone","background_color":"#fff9ed","theme_color":"#fff9ed","icons":[{"src":"/inbox/heart.png","sizes":"512x512","type":"image/png"},{"src":"/inbox/heart-small.png","sizes":"192x192","type":"image/png"}]}
