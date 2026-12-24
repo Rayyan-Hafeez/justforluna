@@ -34,6 +34,20 @@ h2{font-size:1.7rem;margin:1.5rem 0 .4rem}
 li{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;border-top:1px solid #d9cbb6;padding:.8rem 0}
 time{font-size:.85rem;text-align:right;color:#6c513d}
 #refresh{border:none;text-decoration:underline;padding:.35rem .2rem;color:#9d1f27}
+#library{border-top:1px dashed #c09b80;margin-top:1.25rem}
+#library h2{margin-top:1.05rem}
+#library .foot{margin:.65rem 0 1rem}
+#library .slot{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.44rem;padding:.66rem 0;border-top:1px solid #d9cbb6}
+.slot b{font-size:1rem;line-height:1.3}
+.slot small{display:block;font-weight:400;font-size:.86rem;color:#765446;margin-top:.1rem}
+.slot button{margin:0;font-size:.93rem;color:var(--red);border-color:#b96a65;padding:.52rem .9rem}
+#listen{width:100%;margin-top:.7rem}
+#uploads{font-size:.94rem;color:#813138}
+#uploads:empty{display:none}
+#library .preview{border:none;text-decoration:underline;text-underline-offset:3px;padding:.3rem .4rem}
+.slot .options{display:flex;gap:.25rem;flex-wrap:wrap;justify-content:end}
+@media(max-width:410px){#library .slot{grid-template-columns:1fr}.slot .options{justify-content:start}}
+
 </style>
 </head>
 <body>
@@ -54,12 +68,21 @@ time{font-size:.85rem;text-align:right;color:#6c513d}
    <button id="off">Turn off alerts</button>
   </div>
   <p class="foot">Only one device receives push alerts at a time. Enabling another replaces the previous one. Keep this link private.</p>
+  <section id="library" aria-label="Letter music">
+   <h2>Music for the letter</h2>
+   <p class="foot">The original piano stays. Choose a recording for each of the other three buttons. Once uploaded, it’s available with the unlocked letter.</p>
+   <div id="slots"></div>
+   <p class="foot">MP3 or M4A works best. Up to 32 MB per track.</p>
+   <p id="uploads" role="status" aria-live="polite"></p>
+   <audio id="listen" controls hidden preload="none" playsinline></audio>
+  </section>
   <h2>Recent reactions</h2>
   <ul id="recent"></ul>
   <button id="refresh">Refresh</button>
   <p class="foot">This inbox keeps reactions for 30 days. Times use your device’s time zone.</p>
  </section>
 </main>
+<script src="/inbox/upload.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const say=s=>$('#status').textContent=s;
@@ -76,8 +99,78 @@ async function api(action,params={}){
  if(!response.ok)throw Error(response.status===403?'Use your private setup link to continue.':'Couldn’t connect right now. Try again in a moment.');
  return response.json();
 }
+const slots={},listen=$('#listen'),uploads=$('#uploads');
+const formats={mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',aac:'audio/aac',ogg:'audio/ogg',flac:'audio/flac',webm:'audio/webm'};
+let musicFiles={},uploading=false,libraryStarted=false;
+async function musicApi(action,params={}){
+ const response=await fetch('/api/music',{method:'POST',cache:'no-store',credentials:'omit',
+  headers:{Authorization:'Bearer '+ownerKey,'Content-Type':'application/json'},body:JSON.stringify({action,...params})});
+ if(!response.ok)throw Error('Couldn’t reach music storage. Refresh this page and try again.');
+ return response.json();
+}
+async function updateLibrary(){
+ const {tracks}=await musicApi('list');
+ musicFiles=tracks;
+ for(const [id,row] of Object.entries(slots)){
+  const present=Boolean(tracks[id]);
+  row.preview.hidden=!present;
+  row.upload.textContent=present?'Replace':'Add file';
+  row.upload.setAttribute('aria-label',(present?'Replace ':'Add ')+row.name);
+  row.state.textContent=present?'Ready':'No file added';
+ }
+}
+function stopPreview(){
+ listen.pause();listen.removeAttribute('src');listen.hidden=true;
+}
+function showUploadError(error){uploads.textContent=error.message}
+async function uploadSong(id,file){
+ if(uploading||!file)return;
+ const contentType=formats[file.name.toLowerCase().split('.').pop()];
+ const row=slots[id];
+ if(!contentType||!file.size||file.size>32*1024*1024){
+  uploads.textContent='Choose an audio file up to 32 MB. Try an MP3 or M4A file.';return;
+ }
+ if(!confirm('Use “'+file.name+'” for '+row.name+' in the letter?'+(musicFiles[id]?' This replaces the current recording.':'')))return;
+ uploading=true;
+ stopPreview();
+ for(const slot of Object.values(slots))slot.upload.disabled=true;
+ try{
+  uploads.textContent='Preparing '+row.name+'…';
+  const {pathname,token}=await musicApi('upload',{track:id,contentType});
+  await journalUpload.put(pathname,file,{token,access:'private',contentType,onUploadProgress:({percentage})=>{
+   uploads.textContent='Uploading '+row.name+' · '+Math.round(percentage)+'%';
+  }});
+  uploads.textContent='Checking the upload…';
+  await updateLibrary();
+  uploads.textContent=musicFiles[id]?row.name+' is ready. Tap Listen to check it.':'File uploaded. Refresh in a moment to check it.';
+ }catch{uploads.textContent='Couldn’t confirm the upload. Refresh to check, then retry if needed.'}
+ finally{uploading=false;for(const slot of Object.values(slots))slot.upload.disabled=false}
+}
+function openLibrary(){
+ if(libraryStarted)return;
+ libraryStarted=true;
+ for(const [id,name] of Object.entries({icarrus:'Icarrus',beani:'Beani (piano version)',alfaaz:'Alfaaz'})){
+  const row=document.createElement('div');
+  row.className='slot';
+  row.innerHTML='<div><b></b><small>Checking…</small></div><div class="options"><button type="button" class="preview" hidden>Listen</button><button class="choose" type="button">Add file</button></div><input type="file" accept=".mp3,.m4a,.wav,.aac,.ogg,.flac,.webm" hidden>';
+  row.querySelector('b').textContent=name;
+  const input=row.querySelector('input'),preview=row.querySelector('.preview'),upload=row.querySelector('.choose');
+  slots[id]={name,preview,upload,state:row.querySelector('small')};
+  preview.setAttribute('aria-label','Listen to '+name);
+  upload.onclick=()=>input.click();
+  input.onchange=()=>{const file=input.files[0];input.value='';uploadSong(id,file)};
+  preview.onclick=async()=>{
+   listen.pause();listen.src=musicFiles[id];listen.hidden=false;
+   uploads.textContent='Listening to '+name;
+   try{await listen.play()}catch{uploads.textContent='Can’t play this recording. Refresh the page or try an MP3.'}
+  };
+  $('#slots').append(row);
+ }
+ updateLibrary().catch(showUploadError);
+}
+
 function render(data){
- info=data;
+ info=data;openLibrary();
  $('#owner').hidden=false;
  $('#signin').hidden=true;
  $('#tools').hidden=!data.connected;
@@ -93,7 +186,7 @@ function render(data){
   li.append(time);recent.append(li);
  }
 }
-function busy(value){document.querySelectorAll('button').forEach(button=>button.disabled=value)}
+function busy(value){document.querySelectorAll('button:not(#library button)').forEach(button=>button.disabled=value)}
 async function refresh(){
  if(!/^[\w-]{43}$/.test(ownerKey)){
   $('#signin').hidden=false;say('Use your private setup link to continue.');return;
