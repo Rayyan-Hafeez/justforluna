@@ -380,7 +380,7 @@ const waiting=$('#waiting'),digits=[...document.querySelectorAll('#digits b')],s
 let box=null, reactionKey='',checking=false,deadline=null,updateHandle=null,recheck=null;
 // One audio element for the whole letter. Changing its source ends the old song.
 const playlist=$('#playlist'),picker=$('#songs'),songInfo=$('#songInfo');
-const titles={piano:'Original piano',icarrus:'Icarrus',beani:'Beani (piano version)',alfaaz:'Alfaaz'};
+const titles={piano:'Original piano',icarrus:'Icarus',beani:'Beanie (Piano Version)',alfaaz:'Alfaaz'};
 const piano=song.getAttribute('src');
 let sources={piano},current='piano',playRequest=0,libraryRequest=0,loadedAt=0;
 const rows={};
@@ -406,7 +406,7 @@ function playerState(){
  }
 }
 function musicNote(msg){
- songInfo.textContent=msg||(!reactionKey?'Open the letter to see which other songs are ready.':'');
+ songInfo.textContent=msg||(!reactionKey?'Open the letter to hear the other three songs.':'');
  songInfo.hidden=!songInfo.textContent;
 }
 function showPlaylist(open){

@@ -149,7 +149,7 @@ async function uploadSong(id,file){
 function openLibrary(){
  if(libraryStarted)return;
  libraryStarted=true;
- for(const [id,name] of Object.entries({icarrus:'Icarrus',beani:'Beani (piano version)',alfaaz:'Alfaaz'})){
+ for(const [id,name] of Object.entries({icarrus:'Icarus',beani:'Beanie (Piano Version)',alfaaz:'Alfaaz'})){
   const row=document.createElement('div');
   row.className='slot';
   row.innerHTML='<div><b></b><small>Checking…</small></div><div class="options"><button type="button" class="preview" hidden>Listen</button><button class="choose" type="button">Add file</button></div><input type="file" accept=".mp3,.m4a,.wav,.aac,.ogg,.flac,.webm" hidden>';
