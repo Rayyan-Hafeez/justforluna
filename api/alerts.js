@@ -1,7 +1,7 @@
 'use strict';
 const crypto = require('node:crypto');
-const blob = require('@vercel/blob');
-const push = require('web-push');
+const storage = () => import('@vercel/blob');
+const notifications = () => import('web-push');
 const releasedAt = Date.parse('2027-01-01T00:00:00+05:00');
 const device = 'private/receiver.json';
 const options = {access:'private',addRandomSuffix:false,contentType:'application/json'};
@@ -25,7 +25,7 @@ function authorized(header, digest){
   return crypto.timingSafeEqual(crypto.createHash('sha256').update(header.slice(7)).digest(),Buffer.from(digest,'hex'));
 }
 async function readDevice(){
-  const record=await blob.get(device,{access:'private',useCache:false});
+  const record=await (await storage()).get(device,{access:'private',useCache:false});
   if(!record)return null;
   const sub=await new Response(record.stream).json();
   return valid(sub)?sub:null;
@@ -33,7 +33,7 @@ async function readDevice(){
 async function alertDevice(sub,kind,id,cfg){
   if(!sub)return false;
   try{
-    await push.sendNotification(sub,JSON.stringify({body:reactions[kind],id}),{
+    await (await notifications()).sendNotification(sub,JSON.stringify({body:reactions[kind],id}),{
       vapidDetails:{subject:'https://justforluna.vercel.app/',publicKey:cfg.publicKey,privateKey:cfg.privateKey},
       TTL:86400,urgency:'high',timeout:6500
     });
@@ -43,18 +43,18 @@ async function alertDevice(sub,kind,id,cfg){
 async function saveReaction(kind,id){
   const name='journal/'+kind+'-'+id+'.json';
   try{
-    await blob.put(name,JSON.stringify({kind}),{...options,allowOverwrite:false,ttlDays:30});
+    await (await storage()).put(name,JSON.stringify({kind}),{...options,allowOverwrite:false,ttlDays:30});
     return true;
   }catch(error){
     // A retry of the same tap reuses the original ID.
-    const record=await blob.get(name,{access:'private',useCache:false});
+    const record=await (await storage()).get(name,{access:'private',useCache:false});
     if(!record)throw error;
     await record.stream?.cancel();
     return false;
   }
 }
 async function recent() {
-  const result=await blob.list({prefix:'journal/',limit:1000});
+  const result=await (await storage()).list({prefix:'journal/',limit:1000});
   return result.blobs.filter(x=>/^journal\/(smile|hearts)-/.test(x.pathname))
     .map(x=>({kind:x.pathname.startsWith('journal/smile-')?'smile':'hearts',time:+new Date(x.uploadedAt)}))
     .sort((a,b)=>b.time-a.time).slice(0,30);
@@ -88,11 +88,11 @@ module.exports=async function(req,res){
     if(action==='subscribe'){
       if(!valid(subscription))return fail(400);
       const sub={endpoint:subscription.endpoint,keys:{p256dh:subscription.keys.p256dh,auth:subscription.keys.auth}};
-      await blob.put(device,JSON.stringify(sub),{...options,allowOverwrite:true});
+      await (await storage()).put(device,JSON.stringify(sub),{...options,allowOverwrite:true});
       return ok({test:await alertDevice(sub,'test',crypto.randomUUID(),cfg)});
     }
     if(action==='unsubscribe'){
-      await blob.del(device);return ok();
+      await (await storage()).del(device);return ok();
     }
     if(action==='test')return ok({test:await alertDevice(await readDevice(),'test',crypto.randomUUID(),cfg)});
     return fail(400);
