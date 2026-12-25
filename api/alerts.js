@@ -8,6 +8,9 @@ const options = {access:'private',addRandomSuffix:false,contentType:'application
 const reactions = {
   smile: '“I’m smiling” ♡',
   hearts: '“More hearts” ♥',
+  reply: 'You have a new reply. ♡',
+  blush: 'A little answer is waiting for you. ♡',
+  pact: 'Your 2027 pact has been signed. ♡',
   test: 'Your notifications are working. ♡'
 };
 const safeHosts = new Set(['fcm.googleapis.com','updates.push.services.mozilla.com','web.push.apple.com','push.services.mozilla.com','push.apple.com']);
@@ -40,10 +43,20 @@ async function alertDevice(sub,kind,id,cfg){
     return true;
   }catch{return false}
 }
-async function saveReaction(kind,id){
+function cleanValue(kind,value){
+  if(kind==='reply' && typeof value==='string' && value.trim() && value.length<=800)return value.trim();
+  if(kind==='blush' && [0,1,2].includes(value))return value;
+  if(kind==='pact' && typeof value==='string' && value.length<60000 &&
+      /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(value)){
+    const image=Buffer.from(value.split(',')[1],'base64');
+    if(image.length>40 && image.readUInt32BE(16)===480 && image.readUInt32BE(20)===160)return value;
+  }
+  return null;
+}
+async function saveReaction(kind,id,value){
   const name='journal/'+kind+'-'+id+'.json';
   try{
-    await (await storage()).put(name,JSON.stringify({kind}),{...options,allowOverwrite:false,ttlDays:30});
+    await (await storage()).put(name,JSON.stringify({kind,value}),{...options,allowOverwrite:false,ttlDays:30});
     return true;
   }catch(error){
     // A retry of the same tap reuses the original ID.
@@ -55,9 +68,23 @@ async function saveReaction(kind,id){
 }
 async function recent() {
   const result=await (await storage()).list({prefix:'journal/',limit:1000});
-  return result.blobs.filter(x=>/^journal\/(smile|hearts)-/.test(x.pathname))
-    .map(x=>({kind:x.pathname.startsWith('journal/smile-')?'smile':'hearts',time:+new Date(x.uploadedAt)}))
-    .sort((a,b)=>b.time-a.time).slice(0,30);
+  const sorted=result.blobs.filter(x=>/^journal\/(smile|hearts|reply|blush|pact)-/.test(x.pathname))
+    .map(x=>({kind:x.pathname.slice(8).split('-')[0],time:+new Date(x.uploadedAt),path:x.pathname}))
+    .sort((a,b)=>b.time-a.time);
+  const quick=e=>e.kind==='smile'||e.kind==='hearts';
+  const taps=sorted.filter(quick).slice(0,30).map(({kind,time})=>({kind,time}));
+  const notes=sorted.filter(e=>!quick(e)).slice(0,30);
+  const db=await storage();
+  for(let i=0;i<notes.length;i+=5){
+    const batch=await Promise.all(notes.slice(i,i+5).map(async ({kind,time,path})=>{
+      const record=await db.get(path,{access:'private',useCache:false});
+      if(!record)return null;
+      const value=cleanValue(kind,(await new Response(record.stream).json()).value);
+      return value===null?null:{kind,time,value};
+    }));
+    taps.push(...batch.filter(Boolean));
+  }
+  return taps.sort((a,b)=>b.time-a.time);
 }
 module.exports=async function(req,res){
   res.setHeader('Cache-Control','private, no-store, max-age=0');
@@ -68,22 +95,24 @@ module.exports=async function(req,res){
   if(req.method!=='POST')return fail(405);
   if(req.headers['sec-fetch-site']==='cross-site')return fail(403);
   if(!/^application\/json\b/i.test(req.headers['content-type']||''))return fail(415);
-  if(+req.headers['content-length']>5000)return fail(413);
+  if(+req.headers['content-length']>65536)return fail(413);
   try{
     const cfg=JSON.parse(process.env.ALERT_SETTINGS);
     const {action,id,kind,subscription}=req.body||{};
     if(action==='react'){
       if(Date.now()<releasedAt)return fail(423);
       if(!authorized(req.headers.authorization,cfg.sender))return fail(403);
-      if(!['smile','hearts'].includes(kind)||typeof id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id))return fail(400);
-      const first=await saveReaction(kind,id);
+      if(!['smile','hearts','reply','blush','pact'].includes(kind)||typeof id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id))return fail(400);
+      const value=cleanValue(kind,req.body.value);
+      if(value===null && !['smile','hearts'].includes(kind))return fail(400);
+      const first=await saveReaction(kind,id,value);
       if(first)await readDevice().then(sub=>alertDevice(sub,kind,id,cfg)).catch(()=>false);
       return ok();
     }
     if(!authorized(req.headers.authorization,cfg.owner))return fail(403);
     if(action==='status'){
       const [sub,events]=await Promise.all([readDevice(),recent()]);
-      return ok({connected:!!sub,events,publicKey:cfg.publicKey,opensAt:releasedAt,configured:!!JSON.parse(process.env.JOURNAL_BOX).content});
+      return ok({connected:!!sub,events,journalDigest:crypto.createHash('sha256').update(process.env.JOURNAL_BOX).digest('hex'),publicKey:cfg.publicKey,opensAt:releasedAt,configured:!!JSON.parse(process.env.JOURNAL_BOX).content});
     }
     if(action==='subscribe'){
       if(!valid(subscription))return fail(400);

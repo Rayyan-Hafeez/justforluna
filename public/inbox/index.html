@@ -48,6 +48,9 @@ time{font-size:.85rem;text-align:right;color:#6c513d}
 .slot .options{display:flex;gap:.25rem;flex-wrap:wrap;justify-content:end}
 @media(max-width:410px){#library .slot{grid-template-columns:1fr}.slot .options{justify-content:start}}
 
+#recent li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;align-items:center}
+#recent p,#recent img{grid-column:1/-1;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;background:#fffef9;max-width:100%;padding:.6rem;border-radius:6px}
+#recent img{max-width:min(100%,280px)}
 </style>
 </head>
 <body>
@@ -61,7 +64,7 @@ time{font-size:.85rem;text-align:right;color:#6c513d}
  </form>
  <section id="owner" hidden>
   <p id="ios" hidden>On an iPhone or iPad, open this page in Safari. Tap Share, then Add to Home Screen. Launch it from the new icon to enable alerts. If asked, paste the private setup link again.</p>
-  <p>Get a notification each time someone taps “I’m smiling” or “More hearts” in the letter.</p>
+  <p>Get a notification for each smile, heart, reply, blush answer or signed pact sent to you. Open this inbox to see the details.</p>
   <button id="on" class="primary">Enable notifications</button>
   <div id="tools" hidden>
    <button id="test">Send a test</button>
@@ -76,10 +79,10 @@ time{font-size:.85rem;text-align:right;color:#6c513d}
    <p id="uploads" role="status" aria-live="polite"></p>
    <audio id="listen" controls hidden preload="none" playsinline></audio>
   </section>
-  <h2>Recent reactions</h2>
+  <h2>Messages &amp; reactions</h2>
   <ul id="recent"></ul>
   <button id="refresh">Refresh</button>
-  <p class="foot">This inbox keeps reactions for 30 days. Times use your device’s time zone.</p>
+  <p class="foot">This inbox shows the latest 30 notes and 30 reactions from the last 30 days. Times use your device’s time zone.</p>
  </section>
 </main>
 <script src="/inbox/upload.js"></script>
@@ -178,12 +181,24 @@ function render(data){
  $('#on').hidden=install||!canPush;
  $('#on').textContent=data.connected?'Enable on this device':'Enable notifications';
  const recent=$('#recent');recent.replaceChildren();
- if(!data.events.length){const li=document.createElement('li');li.textContent='No reactions yet.';recent.append(li)}
+ if(!data.events.length){const li=document.createElement('li');li.textContent='No messages or reactions yet.';recent.append(li)}
  for(const event of data.events){
   const li=document.createElement('li'),time=document.createElement('time');
-  li.textContent=event.kind==='smile'?'I’m smiling ♡':'More hearts ♥';
+  const label=document.createElement('strong');
+  label.textContent=({smile:'I’m smiling ♡',hearts:'More hearts ♥',reply:'A reply for you',blush:'Blush check',pact:'Signed 2027 pact'})[event.kind];
+  li.append(label);
   time.textContent=new Date(event.time).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'});
-  li.append(time);recent.append(li);
+  li.append(time);
+  if(event.kind==='reply'||event.kind==='blush'){
+   const note=document.createElement('p');
+   note.dir='auto';
+   note.textContent=event.kind==='reply'?event.value:['Maybe a little…','Shut up, Rayyan!','Absolutely not.'][event.value];
+   li.append(note);
+  }
+  if(event.kind==='pact'){
+   const img=document.createElement('img');img.alt='Signature on the 2027 pact';img.src=event.value;li.append(img);
+  }
+  recent.append(li);
  }
 }
 function busy(value){document.querySelectorAll('button:not(#library button)').forEach(button=>button.disabled=value)}
