@@ -469,6 +469,10 @@ textarea{resize:vertical;color:var(--ink);outline-color:var(--red);border:1px so
 .cuddle.close .squeeze{opacity:1;transition-delay:.83s}
 
 .demo .delivery{display:block;margin:0;font-size:.88rem}
+#skySkip{margin-top:.45rem}
+#pinksky .verse{font-size:clamp(1.45rem,2.25vw,1.95rem)}
+#pinksky:has(#confessSky:not([hidden])) .ink{transform:rotate(-1.5deg)}
+@media (max-width:680px){.book:has([data-margin]) .portrait img{width:clamp(86px,13svh,124px)}}
 </style>
 </head>
 <body class="waiting">
@@ -947,6 +951,9 @@ function mailArt(n){
 }
 function setup(id){
  littleBook.setup(id);
+ const margin=page.firstElementChild.dataset.margin;
+ if(margin)caption.textContent=margin;
+
 
  for(const b of page.querySelectorAll('[data-note]'))b.innerHTML=mailArt(b.textContent);
  if(id==='notes')caption.textContent='that smile, right before you start trouble';
@@ -1006,6 +1013,16 @@ function bindCanvas(canvas,rub){
  };
 }
 function interact(b,d){
+ if('sunset' in d){
+   $('#askSky').hidden=true;
+   $('#skySkip').hidden=true;
+   const answer=$('#confessSky');
+   answer.hidden=false;reveal(answer);
+   answer.querySelector('p').focus({preventScroll:true});
+   answer.scrollIntoView({block:'nearest'});
+   celebrate();
+ }
+
  if('note' in d){
   for(const btn of page.querySelectorAll('[data-note]'))btn.setAttribute('aria-pressed',btn===b?'true':'false');
   $('.notearea').innerHTML='<div class="notepaper"></div>';
