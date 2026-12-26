@@ -73,7 +73,7 @@ time{font-size:.85rem;text-align:right;color:#6c513d}
   <p class="foot">Only one device receives push alerts at a time. Enabling another replaces the previous one. Keep this link private.</p>
   <section id="library" aria-label="Letter music">
    <h2>Music for the letter</h2>
-   <p class="foot">The original piano stays. Choose a recording for each of the other three buttons. Once uploaded, it’s available with the unlocked letter.</p>
+   <p class="foot">The original piano stays. You can listen to or replace each song here. The playlist opens with the letter.</p>
    <div id="slots"></div>
    <p class="foot">MP3 or M4A works best. Up to 32 MB per track.</p>
    <p id="uploads" role="status" aria-live="polite"></p>
@@ -152,7 +152,18 @@ async function uploadSong(id,file){
 function openLibrary(){
  if(libraryStarted)return;
  libraryStarted=true;
- for(const [id,name] of Object.entries({icarrus:'Icarus',beani:'Beanie (Piano Version)',alfaaz:'Alfaaz'})){
+ for(const [id,name] of Object.entries({
+ icarrus:'Icarus',
+ beani:'Beanie',
+ alfaaz:'Alfaaz',
+ baby:'Be My Baby',
+ wildflower:'WILDFLOWER',
+ thousand:'A Thousand Years',
+ watch:'Music To Watch Boys To',
+ yours:'I Wanna Be Yours',
+ night:'The Night We Met',
+ him:'Him & I'
+})){
   const row=document.createElement('div');
   row.className='slot';
   row.innerHTML='<div><b></b><small>Checking…</small></div><div class="options"><button type="button" class="preview" hidden>Listen</button><button class="choose" type="button">Add file</button></div><input type="file" accept=".mp3,.m4a,.wav,.aac,.ogg,.flac,.webm" hidden>';

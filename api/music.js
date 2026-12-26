@@ -1,6 +1,6 @@
 'use strict';
 const {createHash,timingSafeEqual}=require('node:crypto');
-const tracks=['icarrus','beani','alfaaz'];
+const tracks=['icarrus', 'beani', 'alfaaz', 'baby', 'wildflower', 'thousand', 'watch', 'yours', 'night', 'him'];
 const mime=['audio/mpeg','audio/mp4','audio/wav','audio/aac','audio/ogg','audio/flac','audio/webm'];
 const maxBytes=32*1024*1024;
 const opensAt=Date.parse('2027-01-01T00:00:00+05:00');
@@ -40,7 +40,7 @@ module.exports=async function music(req,res){
   }
   if(action!=='list')return fail(400);
   const {list,issueSignedToken,presignUrl}=await import('@vercel/blob');
-  const {blobs}=await list({prefix:'songs/',limit:10});
+  const {blobs}=await list({prefix:'songs/',limit:50});
   const items=await Promise.all(tracks.map(async track=>{
    const pathname='songs/'+track;
    if(!blobs.some(file=>file.pathname===pathname&&file.size>0))return null;
