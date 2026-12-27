@@ -478,6 +478,17 @@ textarea{resize:vertical;color:var(--ink);outline-color:var(--red);border:1px so
 #pinksky .verse{font-size:clamp(1.45rem,2.25vw,1.95rem)}
 #pinksky:has(#confessSky:not([hidden])) .ink{transform:rotate(-1.5deg)}
 @media (max-width:680px){.book:has([data-margin]) .portrait img{width:clamp(86px,13svh,124px)}}
+#shareChoice{font:normal .93rem/1.4 system-ui,sans-serif;text-align:center;max-width:25rem;margin:1rem auto .4rem;color:#51362c}
+#shareChoice button{font:inherit;color:#912332;min-height:42px;padding:.48rem .65rem;background:none;border:0;border-radius:8px;margin:0;cursor:pointer}
+#shareChoice #sharingToggle{font-size:.86rem;text-decoration:underline;text-underline-offset:3px}
+#shareChoice #sharingPanel{background:#fff9ec;border:1px solid #cdb696;border-radius:10px;padding:.9rem;box-shadow:0 3px 0 #ccb69952}
+#shareChoice #sharingPanel p{font:inherit;margin:.6rem auto;color:#51362c}
+#sharingPanel div{display:flex;flex-wrap:wrap;gap:.45rem;justify-content:center}
+#shareChoice #sharingPanel button{border:1px solid #ad645a;background:#fffaf1;flex:1 0 7.2rem}
+#shareStatus{display:block;color:#912332}
+#shareChoice [hidden]{display:none!important}
+#shareChoice.sharing #sharingToggle{background:#fae7db;font-weight:600}
+
 </style>
 </head>
 <body class="waiting">
@@ -535,6 +546,16 @@ textarea{resize:vertical;color:var(--ink);outline-color:var(--red);border:1px so
   </div>
   <div id="story" hidden>
    <div class="overline" id="time"></div>
+<div id="shareChoice" hidden>
+ <button type="button" id="sharingToggle" aria-expanded="true" aria-controls="sharingPanel">Reading privately · Sharing options</button>
+ <div id="sharingPanel">
+  <b>Share your visit with Rayyan?</b>
+  <p>He’ll see which pages you open, buttons you try, scratch card starts and reveals, and songs you play or pause, with times, for 30 days. Your password, typing and unsubmitted answers stay private.</p>
+  <p>You can stop anytime. Messages, signed pacts, smiles and hearts you choose to send still reach him either way.</p>
+  <div><button type="button" id="privateRead">Read privately</button><button type="button" id="shareRead">Share activity</button></div>
+ </div>
+ <span role="status" id="shareStatus"></span>
+</div>
    <div id="page"></div>
    <div class="timeline"><button id="back" class="back">Back</button><div class="markers" role="img"></div></div>
   </div>
@@ -668,7 +689,7 @@ function playError(){
 async function selectSong(id){
  if(!sources[id])return;
  const request=++playRequest;
- if(id===current&&!song.paused&&!song.error){song.pause();playerState();return}
+ if(id===current&&!song.paused&&!song.error){visit.log('pause_'+id);song.pause();playerState();return}
  if(current!==id||song.error){
   song.pause();
   song.currentTime=0;
@@ -820,7 +841,7 @@ form.onsubmit=async event=>{
   gate.hidden=true;relock.hidden=false;
   document.body.classList.add('chapter');
   trail=[];
-  show('hello');
+  visit.offer();show('hello');
   refreshSongs();
  }catch(e){
   field.setAttribute('aria-invalid','true');
@@ -841,7 +862,7 @@ function show(id,push=true){
  clearTimeout(timer);
  if(push)trail.push(id);
  const card=letter.content.querySelector('#'+id).cloneNode(true);
- page.replaceChildren(card);
+ page.replaceChildren(card);visit.log('page_'+id);
  story.hidden=false;clock.hidden=true;
  const progress=Number(card.dataset.step)-1;
  date.textContent=progress===5?'Jan 1, 2027':'Dec 31, 2026';
@@ -867,7 +888,7 @@ function show(id,push=true){
  else hearts.replaceChildren();
 }
 $('#back').onclick=()=>{
- if(trail.length>1){trail.pop();show(trail.at(-1),false)}
+ if(trail.length>1){visit.log('back');trail.pop();show(trail.at(-1),false)}
 };
 function countdown(){
  story.hidden=true;
@@ -892,7 +913,7 @@ function finish(){
  document.body.classList.remove('counting');
  show('midnight');
 }
-$('#skip').onclick=finish;
+$('#skip').onclick=()=>{visit.log('skip');finish()};
 page.onclick=event=>{
  const button=event.target.closest('button');
  if(!button)return;
@@ -914,6 +935,7 @@ page.onclick=event=>{
  if('sky' in data){sendReaction('hearts');celebrate()}
 };
 function lockAgain(){
+ visit.reset();
  littleBook?.close();littleBook=null;
  clearTimeout(timer);
  reactionKey='';notes=replies=compliments=reasons=null;drawn=compliment=0;resetPlayer();
@@ -923,7 +945,7 @@ function lockAgain(){
  document.body.classList.remove('chapter','counting');
  gate.hidden=false;startTop();
 }
-relock.onclick=lockAgain;
+relock.onclick=()=>{visit.log('lock');queueMicrotask(lockAgain)};
 window.addEventListener('pagehide',()=>{if(letter)lockAgain();else resetPlayer();field.value=''});
 function celebrate(){
  clearTimeout(cleanup);
@@ -963,7 +985,12 @@ function setup(id){
  for(const b of page.querySelectorAll('[data-note]'))b.innerHTML=mailArt(b.textContent);
  if(id==='notes')caption.textContent='that smile, right before you start trouble';
  if(id==='blush')caption.textContent='for the record, I blushed first';
- if(id==='pact')bindCanvas($('#sign'),false);
+ if(id==='pact'){
+  bindCanvas($('#sign'),false);
+  const hint=document.createElement('p');
+  hint.className='fine';hint.textContent='Only “Send my signature to Rayyan” shares your drawing and the four lines above. They stay in his inbox for 30 days.';
+  $('#pact .autograph').after(hint);
+ }
  if(id==='scratchpage')bindCanvas($('#ticket canvas'),true);
  if(id==='envelope')$('.bigmail').innerHTML=mailArt('for Luna');
  if(id==='jar'){
@@ -982,7 +1009,9 @@ function jarText(){
  for(const [i,h] of [...$('#inside').children].entries())h.style.visibility=i<31-drawn?'visible':'hidden';
  reveal(area);
 }
-function uncover(){
+function uncover(method='scratch_tap'){
+ if($('#ticket canvas').hidden)return;
+ visit.log(method);
  $('#ticket canvas').hidden=true;
  $('#ticket span').removeAttribute('aria-hidden');
  $('#ticket span').setAttribute('tabindex','-1');
@@ -1001,20 +1030,25 @@ function bindCanvas(canvas,rub){
   c.textAlign='center';c.fillStyle='#68291d';c.font='65px Hand, cursive';c.fillText('Scratch here',w/2,198);c.font='58px Hand, cursive';c.fillText('♡',w/2,268);
   c.lineWidth=86;c.globalCompositeOperation='destination-out';
  }
- let last=null;
+ let last=null,scratching=false;
  function move(e){
   if(!last&&e.type!=='pointerdown')return;
   const box=canvas.getBoundingClientRect(),pt=[(e.clientX-box.left)*w/box.width,(e.clientY-box.top)*h/box.height];
   c.beginPath();c.moveTo(...(last||pt));c.lineTo(pt[0]+.01,pt[1]);c.stroke();last=pt;
   if(!rub){$('[data-send]').hidden=false;$('.delivery').textContent='';$('[data-erase]').hidden=false;$('.autograph small').hidden=true}
  }
- canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);move(e)};
+ canvas.onpointerdown=e=>{
+  if(e.button!==0||!e.isPrimary)return;
+  canvas.setPointerCapture(e.pointerId);
+  if(rub&&!scratching){scratching=true;visit.log('scratch_start')}
+  move(e);
+ };
  canvas.onpointermove=move;
  canvas.onpointerup=canvas.onpointercancel=()=>{
-  last=null;if(!rub)return;
+  if(!last)return;last=null;if(!rub)return;
   const pixels=c.getImageData(0,0,w,h).data;let clear=0;
   for(let i=3;i<pixels.length;i+=68)if(pixels[i]<50)clear++;
-  if(clear*17>w*h*.37)uncover();
+  if(clear*17>w*h*.37)uncover('scratch');
  };
 }
 function interact(b,d){
@@ -1043,7 +1077,7 @@ function interact(b,d){
   if(!p.hidden)reveal(p);
  }
  if('another' in d){$('.slip').textContent=compliments[compliment++%compliments.length];reveal($('.slip'))}
- if(b.id==='glass'){drawn=drawn%31+1;jarText()}
+ if(b.id==='glass'){drawn=drawn%31+1;visit.log('heart_'+drawn);jarText()}
  if('rub' in d)uncover();
  if('erase' in d){$('[data-send]').hidden=true;$('.delivery').textContent='';$('#sign').getContext('2d').clearRect(0,0,480,160);b.hidden=true;$('.autograph small').hidden=false}
  if('send' in d)shareNote(b);
@@ -1067,6 +1101,7 @@ async function shareNote(button){
  const value=section.dataset.message??(kind==='blush'?Number(choice.dataset.answer):kind==='pact'?$('#sign').toDataURL('image/png'):input.value.trim());
  if(kind==='reply'&&!value){status.textContent='Write a little something first.';input.focus();return}
  if(kind==='pact'&&value.length>=60000){status.textContent='Please clear the signature and try a smaller one.';return}
+ const terms=kind==='pact'?[...section.querySelectorAll('.terms > div')].map(n=>n.textContent.trim()):undefined;
  const id=button.lastValue===value?button.lastId:crypto.randomUUID();
  button.lastId=id;button.lastValue=value;
  const controls=[...section.querySelectorAll('button,textarea')];
@@ -1076,7 +1111,7 @@ async function shareNote(button){
  try{
   const response=await fetch('/api/alerts',{method:'POST',credentials:'omit',cache:'no-store',
    headers:{'Content-Type':'application/json','Authorization':'Bearer '+reactionKey},
-   body:JSON.stringify({action:'react',kind,id,value:section.id==='brave'?'One brave answer ♡ '+value:value}),signal:timeout.signal});
+   body:JSON.stringify({action:'react',kind,id,terms,value:section.id==='brave'?'One brave answer ♡ '+value:value}),signal:timeout.signal});
   if(!response.ok||!(await response.json()).ok)throw Error();
   status.textContent='Sent to Rayyan’s inbox ♡';button.hidden=true;
   if(input)input.readOnly=true;
@@ -1190,6 +1225,7 @@ function littleSetup(id){
  }
  if(id==='flutter'){
   const fly=(x,y)=>{
+   visit.log('butterfly');
    say(copy[100]);
    for(let k=0;k<5;k++){
     let el=document.createElement('div');el.className='butter';el.innerHTML=art(1);el.setAttribute('aria-hidden','true');
@@ -1197,7 +1233,7 @@ function littleSetup(id){
     scene.append(el);setTimeout(()=>el.remove(),2400)
    }
   };
-  listen(document,'pointerdown',e=>{if(!e.target.closest('nav,.tools,.wander'))fly(e.clientX,e.clientY)});
+  listen(document,'pointerdown',e=>{if(!e.target.closest('nav,.tools,.wander,#shareChoice'))fly(e.clientX,e.clientY)});
   one('.wings').setAttribute('aria-label',copy[101]);
   one('.wings').onclick=e=>{if(!e.detail){const box=e.currentTarget.getBoundingClientRect();fly(box.x+box.width/2,box.y+box.height/2)}};
  }
@@ -1212,7 +1248,7 @@ function littleSetup(id){
   const hold=one('.hold');let start=0,timer5,timer10,stop;
   function begin(){
    if(start)return;
-   start=performance.now();one('.cuddle').classList.add('close');hold.setAttribute('aria-pressed','true');say(copy[113]);
+   visit.log('hug');start=performance.now();one('.cuddle').classList.add('close');hold.setAttribute('aria-pressed','true');say(copy[113]);
    timer5=setTimeout(()=>say(copy[114]),5000);
    timer10=setTimeout(()=>say(copy[115]),10000);
   }
@@ -1244,7 +1280,7 @@ function littleSetup(id){
    one(copy[126]).textContent=(step+1)+' / '+items.length;
    if(!reduce.matches)card.animate([{opacity:.1,transform:'translateX(12px) rotate(3deg)'},{opacity:1}],{duration:300})
   }
-  function shift(delta){step=(step+delta+items.length)%items.length;display()}
+  function shift(delta){visit.log(delta>0?'nextcard':'prevcard');step=(step+delta+items.length)%items.length;display()}
   for(const [cmd,delta] of [['prev',-1],['forward',1]]){
    const el=one('[data-do="'+cmd+'"]');el.setAttribute('aria-label',delta<0?copy[127]:copy[128]);el.onclick=()=>shift(delta)
   }
@@ -1303,6 +1339,78 @@ function littleSetup(id){
 
 return {setup:littleSetup,close:closeLittle};
 }
+
+function readingActivity(root,deliver,where){
+ const find=id=>root.querySelector('#'+id);
+ const box=find('shareChoice'),panel=find('sharingPanel'),toggle=find('sharingToggle'),note=find('shareStatus');
+ let active=false,generation=0;
+ function close(){panel.hidden=true;toggle.setAttribute('aria-expanded','false')}
+ function stop(){
+  generation++;active=false;close();box.classList.remove('sharing');
+  toggle.textContent='Reading privately · Sharing options';note.textContent='';
+ }
+ function offer(){
+  stop();box.hidden=false;panel.hidden=false;toggle.setAttribute('aria-expanded','true');
+ }
+ function log(code){
+  if(!active)return;
+  const session=generation;
+  Promise.resolve().then(()=>session===generation&&deliver(code,()=>active&&generation===session)).catch(()=>{
+   if(session===generation)note.textContent='Some activity couldn’t be shared. You can keep reading.';
+  });
+ }
+ find('privateRead').onclick=()=>{stop();toggle.focus({preventScroll:true})};
+ find('shareRead').onclick=()=>{
+  close();active=true;box.classList.add('sharing');
+  toggle.textContent='Sharing with Rayyan · Stop sharing';toggle.focus({preventScroll:true});
+  log('start');const id=where();if(id)log('page_'+id);
+ };
+ toggle.onclick=()=>{
+  if(active){stop();return}
+  panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));
+ };
+ function reset(){stop();box.hidden=true}
+ return {log,offer,reset};
+}
+const visit=readingActivity(document,async(code,allowed)=>{
+ const key=reactionKey;
+ if(!key)return;
+ const payload=JSON.stringify({action:'activity',consent:true,id:crypto.randomUUID(),code});
+ for(let i=0;i<3&&allowed();i++){
+  try{
+   const result=await fetch('/api/alerts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:payload,credentials:'omit',cache:'no-store',keepalive:true});
+   if(result.ok)return;
+   if(result.status<500)break;
+  }catch{}
+  if(i<2)await new Promise(done=>setTimeout(done,600*(i+1)));
+ }
+ throw Error('Activity delivery failed');
+},()=>page.firstElementChild?.id);
+song.addEventListener('playing',()=>visit.log('play_'+current));
+song.addEventListener('ended',()=>visit.log('end_'+current));
+picker.addEventListener('click',()=>visit.log(playlist.hidden?'close':'menu'));
+$('#closeSongs').addEventListener('click',()=>visit.log('close'));
+page.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const d=b.dataset,id=page.firstElementChild?.id;
+ if('send' in d||'smile' in d||'sky' in d||'go' in d||'erase' in d||'rub' in d||b.id==='glass'||b.matches('.hold,.wings'))return;
+ if('sunset' in d)return visit.log('sunset');
+ if('answer' in d)return visit.log('blushing');
+ if('note' in d)return visit.log('note_'+(Number(d.note)+1));
+ if('open' in d)return visit.log(b.getAttribute('aria-expanded')==='true'?'folded':'flap');
+ if('count' in d)return visit.log('count');
+ if('replay' in d)return visit.log('replay');
+ if('another' in d)return visit.log('another');
+ if(b.matches('.litstar'))return visit.log('star_'+(1+[...page.querySelectorAll('.litstar')].indexOf(b)));
+ if(b.matches('.crescent'))return visit.log('moon');
+ if(b.matches('.alarm'))return visit.log('alarm');
+ if(d.do==='skip')return visit.log('returning');
+ if(['unfold','redo','last'].includes(d.do))return visit.log(d.do);
+ if(['drafts','future'].includes(id))return;
+ if(id==='interview')return visit.log('question');
+ visit.log('choice');
+},true);
+
 </script>
 <!-- Font credits and licenses
 Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)

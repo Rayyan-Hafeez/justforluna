@@ -51,6 +51,51 @@ time{font-size:.85rem;text-align:right;color:#6c513d}
 #recent li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;align-items:center}
 #recent p,#recent img{grid-column:1/-1;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;background:#fffef9;max-width:100%;padding:.6rem;border-radius:6px}
 #recent img{max-width:min(100%,280px)}
+#journalLog{border-block:1px dashed #b89371;margin:1.1rem 0 1.5rem;padding:1.1rem 0 1rem;text-align:left;font:normal 1rem/1.48 system-ui,sans-serif;color:#33271e}
+#journalLog *{box-sizing:border-box}
+#journalLog .logHeading,.logCount,.logFilters,.logFooter,#journalLog h3{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#journalLog h2{margin:0;font:normal 2.05rem/1.15 Georgia,serif;letter-spacing:-.045em}
+#journalLog h2 i,#journalLog button,#journalLog h3{color:#a72130}
+#journalLog button{background:#fffcf5;border:1px solid #cea78b;min-height:42px;padding:.55rem .8rem;font:600 .88rem system-ui,sans-serif;border-radius:10px;cursor:pointer;margin:0;white-space:nowrap}
+#journalLog .logHelp,#logNotice,.logFooter small{font-size:.87rem;color:#775946;margin:.6rem 0 .9rem}
+.logFilters label{flex:1 1 0;min-width:0;font-size:.84rem;font-weight:600}
+#journalLog select{display:block;padding:.6rem .25rem .6rem .4rem;background:#fffdf8;border:1px solid #bca48a;border-radius:9px;max-width:100%;color:inherit;font:normal 1rem system-ui,sans-serif;min-height:44px}
+.logFilters select{width:100%;margin-top:4px}
+#journalLog .logCount select{font-size:.88rem;border:0;background:transparent;color:#962131;cursor:pointer}
+.logCount{font-size:.88rem;color:#755543}
+#journalLog h3{font:normal 1.35rem/1.4 Georgia,serif;margin:.8rem 0 .3rem;border-bottom:1px solid #cba786;padding-bottom:5px}
+#journalLog h3 small{font:normal .83rem system-ui;color:#704f3f}
+#journalLog ol{margin:0;padding:0;list-style:none}
+#journalLog li{display:grid;grid-template-columns:1.7rem minmax(0,1fr) auto;gap:.55rem;align-items:center;border:0;border-bottom:1px solid #e6d7bf;padding:.85rem 0}
+#journalLog li b{font-size:.93rem;font-weight:550;overflow-wrap:anywhere}
+#journalLog li span{width:1.65rem;height:1.65rem;background:#f7e1d5;color:#ab2533;display:grid;place-items:center;border-radius:50%;font-size:1rem}
+#journalLog li[data-type=music] span{background:#dfe9e6;color:#36675b}
+#journalLog li[data-type=page] span{background:#f1e8d5;color:#775829}
+#journalLog time{font-size:.8rem;color:#624b39;white-space:nowrap;font-variant-numeric:tabular-nums}
+#journalLog li p,#journalLog li img{grid-column:2/-1;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;background:#fffef9;border-radius:6px;padding:.55rem}
+#logNotice:empty{display:none}
+#logMore{margin-top:1rem!important;width:100%}
+.logFooter{margin-top:1rem}
+.logFooter small{margin:0}
+@media(max-width:400px){#journalLog li{gap:.4rem;grid-template-columns:1.5rem minmax(0,1fr) auto}#journalLog li b{font-size:.87rem}#journalLog time{font-size:.72rem}.logFooter small{font-size:.77rem}}
+
+#journalLog .pactThumb{grid-column:1/-1;display:grid;justify-items:center;width:100%;white-space:normal;background:repeating-linear-gradient(0deg,#949caa2b 0 1px,transparent 1px 26px),#fffef8;padding:.8rem .6rem .45rem}
+#journalLog .pactThumb img{width:100%;max-width:260px;background:none;grid-column:auto;padding:0}
+#journalLog .pactThumb small{display:block;font-size:.84rem;background:#fffef8;padding:.2rem .5rem;color:#a72130}
+#logDays li:has(.pactThumb){grid-template-columns:1.7rem 1fr auto}
+#pactView{color:#392e26;background:#fff9ee;border:1px solid #c7a67e;box-shadow:0 6px 0 #a58465,0 22px 80px #231b1685;border-radius:16px;padding:clamp(1rem,4vw,1.6rem);width:min(92vw,30rem);max-height:90dvh;overflow:auto;text-align:left}
+#pactView::backdrop{background:#33281fb5}
+#pactView h2{margin:0;font-size:1.85rem}
+#pactView .pactTitle{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#pactView .pactTitle button{font-size:1.4rem;padding:4px;width:42px}
+#pactView #received{font-size:.87rem;color:#80523e;margin:.65rem 0 1.25rem}
+#pactView #agreed p{font:normal 1.13rem/1.35 Georgia,serif;border-top:1px solid #deceba;padding:.66rem 0;margin:0}
+#pactView #agreed em{font:italic 1rem Georgia,serif;color:#a72130;margin-right:.7rem}
+#pactView img{width:100%;height:auto;display:block;background:repeating-linear-gradient(0deg,#949caa34 0 1px,transparent 1px 28px),#fffefa;border:1px solid #deceba;border-radius:8px;margin:.6rem auto}
+#pactView figcaption{font:normal .9rem system-ui;text-align:center;color:#754d3d}
+#pactView figure{margin:.6rem 0}
+#journalLog [data-card] span{color:#8c511a;background:#fae5bb}
+#logDays li[data-card] b{color:#774419}
 </style>
 </head>
 <body>
@@ -63,6 +108,24 @@ time{font-size:.85rem;text-align:right;color:#6c513d}
   <button class="primary">Open my inbox</button>
  </form>
  <section id="owner" hidden>
+<section id="journalLog" aria-label="Activity history">
+ <div class="logHeading"><h2>Activity <i>diary</i></h2><button type="button" id="logUpdate">Refresh</button></div>
+ <p class="logHelp">Last 30 days · Pakistan time (UTC+5)<br>Reading activity appears only when shared.</p>
+ <div class="logFilters">
+ <label>Day<select id="logDay"><option value="">All dates</option></select></label>
+ <label>Show<select id="logKind"><option value="">All activity</option><option value="pact">Signatures</option><option value="scratch">Scratch card</option><option value="page">Pages</option><option value="music">Songs</option><option value="tap">Interactions</option><option value="sent">Sent items</option></select></label>
+ </div>
+ <div class="logCount"><span id="logAmount" role="status"></span><select id="logOrder" aria-label="Sort history"><option value="new">Newest first</option><option value="old">Oldest first</option></select></div>
+ <p id="logNotice" role="status"></p>
+ <dialog id="pactView" aria-labelledby="pactName">
+ <div class="pactTitle"><h2 id="pactName">Our <i>2027 pact</i></h2><button type="button" id="pactClose" aria-label="Close signed pact">×</button></div>
+ <p id="received"></p>
+ <div id="agreed"></div>
+ <figure><img id="pactInk" alt="Drawing sent with this pact" width="480" height="160"><figcaption>Shared signature</figcaption></figure>
+</dialog><div id="logDays"></div>
+ <button id="logMore" type="button" hidden>Load older entries</button>
+ <div class="logFooter"><button type="button" id="logSave">Save history</button><small>Downloads the displayed records as a private JSON file.</small></div>
+</section>
   <p id="ios" hidden>On an iPhone or iPad, open this page in Safari. Tap Share, then Add to Home Screen. Launch it from the new icon to enable alerts. If asked, paste the private setup link again.</p>
   <p>Get a notification for each smile, heart, reply, blush answer or signed pact sent to you. Open this inbox to see the details.</p>
   <button id="on" class="primary">Enable notifications</button>
@@ -79,10 +142,6 @@ time{font-size:.85rem;text-align:right;color:#6c513d}
    <p id="uploads" role="status" aria-live="polite"></p>
    <audio id="listen" controls hidden preload="none" playsinline></audio>
   </section>
-  <h2>Messages &amp; reactions</h2>
-  <ul id="recent"></ul>
-  <button id="refresh">Refresh</button>
-  <p class="foot">This inbox shows the latest 30 notes and 30 reactions from the last 30 days. Times use your device’s time zone.</p>
  </section>
 </main>
 <script src="/inbox/upload.js"></script>
@@ -183,6 +242,89 @@ function openLibrary(){
  updateLibrary().catch(showUploadError);
 }
 
+const activityNames={"page_hello":"Opened · Opening page","page_question":"Opened · My luckiest year","page_lucky":"Opened · The year we met","page_tease":"Opened · One tiny complaint","page_deny":"Opened · Oh, really?","page_guilty":"Opened · Every single time","page_notes":"Opened · Little notes","page_secret":"Opened · Between us","page_poem":"Opened · My little theory","page_fold":"Opened · Red flap","page_blush":"Opened · Blush check","page_compliments":"Opened · Compliments","page_thanks":"Opened · Thank you, Luna","page_myrule":"Opened · My one rule","page_pinksky":"Opened · A million times","page_sunquote":"Opened · For you, Luna","page_honestpage":"Opened · When I overthink","page_aprayer":"Opened · A prayer for you","page_threemonths":"Opened · Only three months?","page_jar":"Opened · 31 hearts","page_pact":"Opened · 2027 pact","page_scratchpage":"Opened · Scratch card","page_wish":"Opened · New Year wish","page_midnight":"Opened · Happy New Year","page_envelope":"Opened · Hidden envelope","page_letter2":"Opened · Second letter","page_end":"Opened · Reply page","page_little":"Opened · Little things · 1","page_more":"Opened · Little things · 2","page_beside":"Opened · Sitting together","page_flutter":"Opened · Butterflies","page_queries":"Opened · Little questions","page_embrace":"Opened · A hug","page_drafts":"Opened · Unsent notes","page_firstdate":"Opened · First date","page_clinic":"Opened · Clinic","page_lunar":"Opened · Moon and stars","page_interview":"Opened · Interview","page_emergency":"Opened · Missing you","page_future":"Opened · Future snapshots","page_shelter":"Opened · Comfort letter","page_brave":"Opened · A brave answer","play_piano":"Played · Original piano","pause_piano":"Paused · Original piano","end_piano":"Finished · Original piano","play_icarrus":"Played · Icarus","pause_icarrus":"Paused · Icarus","end_icarrus":"Finished · Icarus","play_beani":"Played · Beanie","pause_beani":"Paused · Beanie","end_beani":"Finished · Beanie","play_alfaaz":"Played · Alfaaz","pause_alfaaz":"Paused · Alfaaz","end_alfaaz":"Finished · Alfaaz","play_baby":"Played · Be My Baby","pause_baby":"Paused · Be My Baby","end_baby":"Finished · Be My Baby","play_wildflower":"Played · WILDFLOWER","pause_wildflower":"Paused · WILDFLOWER","end_wildflower":"Finished · WILDFLOWER","play_thousand":"Played · A Thousand Years","pause_thousand":"Paused · A Thousand Years","end_thousand":"Finished · A Thousand Years","play_watch":"Played · Music To Watch Boys To","pause_watch":"Paused · Music To Watch Boys To","end_watch":"Finished · Music To Watch Boys To","play_yours":"Played · I Wanna Be Yours","pause_yours":"Paused · I Wanna Be Yours","end_yours":"Finished · I Wanna Be Yours","play_night":"Played · The Night We Met","pause_night":"Paused · The Night We Met","end_night":"Finished · The Night We Met","play_him":"Played · Him & I","pause_him":"Paused · Him & I","end_him":"Finished · Him & I","start":"Started sharing","back":"Went back","lock":"Locked the letter","menu":"Opened Songs","close":"Closed Songs","count":"Started countdown","skip":"Skipped countdown","replay":"Started over","sunset":"Revealed the sunset answer","flap":"Opened the red flap","folded":"Closed the red flap","another":"Drew another compliment","scratch_start":"Started scratching","scratch":"Revealed by scratching","scratch_tap":"Used the reveal button","butterfly":"Released butterflies","hug":"Sent a virtual hug","moon":"Tapped the moon","question":"Answered a question","redo":"Restarted the interview","last":"Returned to a question","alarm":"Tapped the missing-you button","unfold":"Opened the comfort note","choice":"Tapped an option","blushing":"Tapped a blush option","nextcard":"Next card","prevcard":"Previous card","returning":"Returned to little things","reveal":"Revealed a surprise","star_1":"Tapped star 1","star_2":"Tapped star 2","star_3":"Tapped star 3","star_4":"Tapped star 4","star_5":"Tapped star 5","heart_1":"Drew heart 1","heart_2":"Drew heart 2","heart_3":"Drew heart 3","heart_4":"Drew heart 4","heart_5":"Drew heart 5","heart_6":"Drew heart 6","heart_7":"Drew heart 7","heart_8":"Drew heart 8","heart_9":"Drew heart 9","heart_10":"Drew heart 10","heart_11":"Drew heart 11","heart_12":"Drew heart 12","heart_13":"Drew heart 13","heart_14":"Drew heart 14","heart_15":"Drew heart 15","heart_16":"Drew heart 16","heart_17":"Drew heart 17","heart_18":"Drew heart 18","heart_19":"Drew heart 19","heart_20":"Drew heart 20","heart_21":"Drew heart 21","heart_22":"Drew heart 22","heart_23":"Drew heart 23","heart_24":"Drew heart 24","heart_25":"Drew heart 25","heart_26":"Drew heart 26","heart_27":"Drew heart 27","heart_28":"Drew heart 28","heart_29":"Drew heart 29","heart_30":"Drew heart 30","heart_31":"Drew heart 31","note_1":"Opened note 1","note_2":"Opened note 2","note_3":"Opened note 3"};
+const sentLabels={smile:'I’m smiling ♡',hearts:'More hearts ♥',reply:'A reply for you',blush:'Blush check',pact:'Signed 2027 pact'};
+function calendarDay(time){return new Date(time+18000000).toISOString().slice(0,10)}
+function fullDay(day){return new Date(day+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}
+function clockTime(at){return new Date(at).toLocaleTimeString('en-US',{timeZone:'Asia/Karachi',hour:'numeric',minute:'2-digit',second:'2-digit'})}
+function describe(e){
+ const sent=e.kind!=='action',code=e.code||'';
+ return {day:calendarDay(e.time),title:sent?sentLabels[e.kind]:activityNames[code],type:sent?'sent':code.startsWith('page_')?'page':/^(play|pause|end)_/.test(code)||['menu','close'].includes(code)?'music':'tap',...e}
+}
+function filterHistory(rows,day,type,order){
+ return rows.filter(e=>(!day||day===e.day)&&(!type||type===e.type||type==='pact'&&e.kind==='pact'||type==='scratch'&&e.code?.startsWith('scratch'))).sort((a,b)=>(order==='old'?1:-1)*(a.time-b.time||a.key.localeCompare(b.key)))
+}
+function makeDiary(root,read){
+ const el=id=>root.querySelector('#'+id);
+ el('pactClose').onclick=()=>el('pactView').close();
+ el('pactView').onclose=()=>{el('pactInk').removeAttribute('src');el('agreed').replaceChildren()};
+ const day=el('logDay'),kind=el('logKind'),sort=el('logOrder'),out=el('logDays'),more=el('logMore'),save=el('logSave'),notice=el('logNotice');
+ let rows=[],filtered=[],cursor=null,loading=false,hasLoaded=false;
+ function node(name,txt){const n=document.createElement(name);if(txt!==undefined)n.textContent=txt;return n}
+ function paint(){
+  filtered=filterHistory(rows,day.value,kind.value,sort.value);
+  el('logAmount').textContent=filtered.length+' '+(filtered.length===1?'entry':'entries')+(cursor?' loaded':'');
+  out.replaceChildren();save.disabled=!filtered.length;more.hidden=!cursor;
+  if(!filtered.length)out.append(node('p',cursor?'No matching entries yet. Load older entries to see more.':'No activity for this selection.'));
+  const groups=new Map();
+  for(const e of filtered){if(!groups.has(e.day))groups.set(e.day,[]);groups.get(e.day).push(e)}
+  for(const [date,items] of groups){
+   const heading=node('h3',fullDay(date));heading.append(node('small',String(items.length)));
+   const list=node('ol');out.append(heading,list);
+   for(const e of items){
+    const li=node('li');li.dataset.type=e.type;
+    const glyph=node('span',({sent:'♥',music:'♫',tap:'✧',page:'▤'})[e.type]);glyph.setAttribute('aria-hidden','true');
+    const time=node('time',clockTime(e.time));time.dateTime=new Date(e.time).toISOString();
+    if(e.code?.startsWith('scratch')){li.dataset.card='true';glyph.textContent='✦'}
+    li.append(glyph,node('b',e.title),time);
+    if(e.kind==='pact'&&e.value){
+      const btn=node('button');btn.className='pactThumb';btn.type='button';
+      const img=node('img');img.alt='Shared signature';img.src=e.value;
+      btn.append(img,node('small','View signed pact'));li.append(btn);
+      btn.onclick=()=>{
+       const modal=el('pactView'),terms=el('agreed');
+       el('received').textContent='Received '+fullDay(e.day)+' at '+clockTime(e.time)+' PKT';
+       terms.replaceChildren();
+       if(e.terms?.length)e.terms.forEach((line,i)=>{
+        const p=node('p');p.append(node('em',String(i+1).padStart(2,'0')),document.createTextNode(line));terms.append(p);
+       });
+       else terms.append(node('p','This earlier signature arrived without a copy of the pact text.'));
+       el('pactInk').src=e.value;modal.showModal();
+      };
+    }else if(e.kind==='reply'||e.kind==='blush'){
+      const p=node('p',e.kind==='reply'?e.value:['Maybe a little…','Shut up, Rayyan!','Absolutely not.'][e.value]);p.dir='auto';li.append(p)
+    }
+    list.append(li)
+   }
+  }
+ }
+ async function load(older=false){
+  if(loading)return;loading=true;notice.textContent='Updating…';more.disabled=true;
+  try{
+   const data=await read(older?cursor:null);
+   if(!older){rows=[];cursor=null}
+   const known=new Set(rows.map(x=>x.key));
+   for(const e of data.events){if(!known.has(e.key)){known.add(e.key);rows.push(describe(e))}}
+   cursor=data.after;
+   const wanted=day.value;day.replaceChildren(new Option('All dates',''));
+   const dates=Array.from(new Set(rows.map(x=>x.day))).sort().reverse();
+   for(const d of dates)day.add(new Option(fullDay(d),d));
+   if(dates.includes(wanted))day.value=wanted;
+   hasLoaded=true;paint();notice.textContent=cursor?'More entries available. Load older entries below.':'';
+  }catch(err){notice.textContent='Couldn’t load the history. Please try again.'}
+  finally{loading=false;more.disabled=false}
+ }
+ for(const input of [kind,day,sort])input.onchange=paint;
+ more.onclick=()=>load(true);el('logUpdate').onclick=()=>load();
+ save.onclick=()=>{
+  if(!filtered.length)return;
+  const payload=filtered.map(({title,time,day,type,value,terms})=>({day,timePKT:clockTime(time),utc:new Date(time).toISOString(),type,title,value,terms}));
+  const a=node('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));a.download='private-diary-'+(day.value||'all-dates')+'.json';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+ };
+ return {load,ready:()=>hasLoaded};
+}
+const diary=makeDiary(document,after=>api('history',{after}));
 function render(data){
  info=data;openLibrary();
  $('#owner').hidden=false;
@@ -191,26 +333,7 @@ function render(data){
  $('#ios').hidden=!install;
  $('#on').hidden=install||!canPush;
  $('#on').textContent=data.connected?'Enable on this device':'Enable notifications';
- const recent=$('#recent');recent.replaceChildren();
- if(!data.events.length){const li=document.createElement('li');li.textContent='No messages or reactions yet.';recent.append(li)}
- for(const event of data.events){
-  const li=document.createElement('li'),time=document.createElement('time');
-  const label=document.createElement('strong');
-  label.textContent=({smile:'I’m smiling ♡',hearts:'More hearts ♥',reply:'A reply for you',blush:'Blush check',pact:'Signed 2027 pact'})[event.kind];
-  li.append(label);
-  time.textContent=new Date(event.time).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'});
-  li.append(time);
-  if(event.kind==='reply'||event.kind==='blush'){
-   const note=document.createElement('p');
-   note.dir='auto';
-   note.textContent=event.kind==='reply'?event.value:['Maybe a little…','Shut up, Rayyan!','Absolutely not.'][event.value];
-   li.append(note);
-  }
-  if(event.kind==='pact'){
-   const img=document.createElement('img');img.alt='Signature on the 2027 pact';img.src=event.value;li.append(img);
-  }
-  recent.append(li);
- }
+ diary.load();
 }
 function busy(value){document.querySelectorAll('button:not(#library button)').forEach(button=>button.disabled=value)}
 async function refresh(){
@@ -219,7 +342,7 @@ async function refresh(){
  }
  busy(true);
  try{
-  const data=await api('status');render(data);
+  const data=await api('status',{summaryOnly:true});render(data);
   try{localStorage.setItem('access',ownerKey)}catch{}
   say(data.connected?'Push alerts are on.':install?'Add this inbox to your home screen.':canPush?'Ready for your permission.':'Open this link in a browser that supports push notifications.');
  }catch(e){say(e.message);$('#signin').hidden=false}
@@ -252,9 +375,9 @@ $('#off').onclick=async()=>{
  try{await api('unsubscribe');render({...info,connected:false});say('Push alerts are off.');if(registration){const reg=await registration;const sub=await reg?.pushManager.getSubscription();await sub?.unsubscribe()}}
  catch(e){say(e.message)}finally{busy(false)}
 };
-$('#refresh').onclick=refresh;
-navigator.serviceWorker?.addEventListener('message',()=>api('status').then(render).catch(()=>{}));
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&info)api('status').then(render).catch(()=>{})});
+
+navigator.serviceWorker?.addEventListener('message',()=>api('status',{summaryOnly:true}).then(render).catch(()=>{}));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&info)api('status',{summaryOnly:true}).then(render).catch(()=>{})});
 refresh();
 </script>
 </body>

@@ -53,10 +53,14 @@ function cleanValue(kind,value){
   }
   return null;
 }
-async function saveReaction(kind,id,value){
+function pactTerms(terms){
+ if(!Array.isArray(terms)||terms.length!==4||!terms.every(line=>typeof line==='string'&&line.trim()&&line.length<=160))return null;
+ return terms.map(s=>s.trim());
+}
+async function saveReaction(kind,id,value,terms){
   const name='journal/'+kind+'-'+id+'.json';
   try{
-    await (await storage()).put(name,JSON.stringify({kind,value}),{...options,allowOverwrite:false,ttlDays:30});
+    await (await storage()).put(name,JSON.stringify({kind,value,terms}),{...options,allowOverwrite:false,ttlDays:30});
     return true;
   }catch(error){
     // A retry of the same tap reuses the original ID.
@@ -86,6 +90,53 @@ async function recent() {
   }
   return taps.sort((a,b)=>b.time-a.time);
 }
+
+// Activity carries only fixed codes. No user input, message text, IP or device ID.
+const validEvents=new Set(["page_hello","page_question","page_lucky","page_tease","page_deny","page_guilty","page_notes","page_secret","page_poem","page_fold","page_blush","page_compliments","page_thanks","page_myrule","page_pinksky","page_sunquote","page_honestpage","page_aprayer","page_threemonths","page_jar","page_pact","page_scratchpage","page_wish","page_midnight","page_envelope","page_letter2","page_end","page_little","page_more","page_beside","page_flutter","page_queries","page_embrace","page_drafts","page_firstdate","page_clinic","page_lunar","page_interview","page_emergency","page_future","page_shelter","page_brave","play_piano","pause_piano","end_piano","play_icarrus","pause_icarrus","end_icarrus","play_beani","pause_beani","end_beani","play_alfaaz","pause_alfaaz","end_alfaaz","play_baby","pause_baby","end_baby","play_wildflower","pause_wildflower","end_wildflower","play_thousand","pause_thousand","end_thousand","play_watch","pause_watch","end_watch","play_yours","pause_yours","end_yours","play_night","pause_night","end_night","play_him","pause_him","end_him","start","back","lock","menu","close","count","skip","replay","sunset","flap","folded","another","scratch","scratch_tap","scratch_start","butterfly","hug","moon","question","redo","last","alarm","unfold","choice","blushing","nextcard","prevcard","returning","reveal","star_1","star_2","star_3","star_4","star_5","heart_1","heart_2","heart_3","heart_4","heart_5","heart_6","heart_7","heart_8","heart_9","heart_10","heart_11","heart_12","heart_13","heart_14","heart_15","heart_16","heart_17","heart_18","heart_19","heart_20","heart_21","heart_22","heart_23","heart_24","heart_25","heart_26","heart_27","heart_28","heart_29","heart_30","heart_31","note_1","note_2","note_3"]);
+const uidPattern=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+async function recordEvent(id,code) {
+ const name='journal/action-'+code+'-'+id+'.json';
+ const db=await storage();
+ try{await db.put(name,'{}',{...options,allowOverwrite:false,ttlDays:30})}
+ catch(err){
+  const rec=await db.get(name,{access:'private',useCache:false});
+  if(!rec)throw err;
+  await rec.stream?.cancel();
+ }
+}
+async function historyPage(after) {
+ const db=await storage(), since=Date.now()-30*86400000, rows=[];
+ let cursor;
+ do {
+  const group=await db.list({prefix:'journal/',limit:1000,...(cursor?{cursor}:{})});
+  for(const item of group.blobs){
+   const found=/^journal\/(?:(action)-([a-z0-9_]+)|(smile|hearts|reply|blush|pact))-([a-f0-9-]+)\.json$/i.exec(item.pathname);
+   if(!found||!uidPattern.test(found[4])||(found[1]&&!validEvents.has(found[2])))continue;
+   const time=+new Date(item.uploadedAt);
+   if(!Number.isFinite(time)||time<since)continue;
+   const key=item.pathname.slice(8,-5);
+   if(after&&(time>after.time||(time===after.time&&key>=after.key)))continue;
+   rows.push({kind:found[1]||found[3],code:found[2],key,time});
+  }
+  cursor=group.hasMore?group.cursor:null;
+ }while(cursor);
+ rows.sort((a,b)=>b.time-a.time||(a.key<b.key?1:a.key>b.key?-1:0));
+ const events=rows.slice(0,40);
+ const tail=events.at(-1);
+ for(let i=0;i<events.length;i+=6){
+  await Promise.all(events.slice(i,i+6).map(async e=>{
+   if(!['reply','pact','blush'].includes(e.kind))return;
+   const record=await db.get('journal/'+e.key+'.json',{access:'private',useCache:false});
+   if(!record){e.missing=true;return}
+   const saved=await new Response(record.stream).json();
+   e.value=cleanValue(e.kind,saved.value);
+   if(e.kind==='pact')e.terms=pactTerms(saved.terms);
+   if(e.value===null)e.missing=true;
+  }));
+ }
+ return {events:events.filter(e=>!e.missing),after:rows.length>events.length?{time:tail.time,key:tail.key}:null};
+}
+
 module.exports=async function(req,res){
   res.setHeader('Cache-Control','private, no-store, max-age=0');
   res.setHeader('Vercel-CDN-Cache-Control','no-store');
@@ -99,19 +150,33 @@ module.exports=async function(req,res){
   try{
     const cfg=JSON.parse(process.env.ALERT_SETTINGS);
     const {action,id,kind,subscription}=req.body||{};
+    if(action==='activity'){
+      if(Date.now()<releasedAt)return fail(423);
+      if(!authorized(req.headers.authorization,cfg.sender))return fail(403);
+      if(req.body.consent!==true||typeof id!=='string'||!uidPattern.test(id)||!validEvents.has(req.body.code)||Object.keys(req.body).some(k=>!['action','code','id','consent'].includes(k)))return fail(400);
+      await recordEvent(id,req.body.code);
+      return ok();
+    }
     if(action==='react'){
       if(Date.now()<releasedAt)return fail(423);
       if(!authorized(req.headers.authorization,cfg.sender))return fail(403);
       if(!['smile','hearts','reply','blush','pact'].includes(kind)||typeof id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id))return fail(400);
       const value=cleanValue(kind,req.body.value);
       if(value===null && !['smile','hearts'].includes(kind))return fail(400);
-      const first=await saveReaction(kind,id,value);
+      const terms=kind==='pact'?pactTerms(req.body.terms):undefined;
+      if(kind==='pact'&&req.body.terms!==undefined&&!terms)return fail(400);
+      const first=await saveReaction(kind,id,value,terms);
       if(first)await readDevice().then(sub=>alertDevice(sub,kind,id,cfg)).catch(()=>false);
       return ok();
     }
     if(!authorized(req.headers.authorization,cfg.owner))return fail(403);
+    if(action==='history'){
+      const after=req.body.after;
+      if(after!=null&&(!Number.isSafeInteger(after.time)||typeof after.key!=='string'||!/^[a-z0-9_-]{1,96}$/.test(after.key)))return fail(400);
+      return ok(await historyPage(after));
+    }
     if(action==='status'){
-      const [sub,events]=await Promise.all([readDevice(),recent()]);
+      const [sub,events]=await Promise.all([readDevice(),req.body.summaryOnly===true?[]:recent()]);
       return ok({connected:!!sub,events,journalDigest:crypto.createHash('sha256').update(process.env.JOURNAL_BOX).digest('hex'),publicKey:cfg.publicKey,opensAt:releasedAt,configured:!!JSON.parse(process.env.JOURNAL_BOX).content});
     }
     if(action==='subscribe'){
