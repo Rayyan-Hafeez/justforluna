@@ -1,6 +1,6 @@
 'use strict';
 const {createHash,timingSafeEqual}=require('node:crypto');
-const tracks=['icarrus', 'beani', 'alfaaz', 'baby', 'wildflower', 'thousand', 'watch', 'yours', 'night', 'him'];
+const tracks=['icarrus', 'beani', 'alfaaz', 'baby', 'wildflower', 'thousand', 'watch', 'yours', 'night', 'him', 'ethereal', 'kashish', 'thislove', 'summertime', 'bairan', 'apocalypse','golden','evergreen'];
 const mime=['audio/mpeg','audio/mp4','audio/wav','audio/aac','audio/ogg','audio/flac','audio/webm'];
 const maxBytes=32*1024*1024;
 const opensAt=Date.parse('2027-01-01T00:00:00+05:00');
