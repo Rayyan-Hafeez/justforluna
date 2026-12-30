@@ -71,7 +71,13 @@ async function saveReaction(kind,id,value,terms){
   }
 }
 async function recent() {
-  const result=await (await storage()).list({prefix:'journal/',limit:1000});
+  const records=await storage(),result={blobs:[]};
+  let cursor;
+  do{
+    const batch=await records.list({prefix:'journal/',limit:1000,...(cursor?{cursor}:{})});
+    result.blobs.push(...batch.blobs);
+    cursor=batch.hasMore?batch.cursor:null;
+  }while(cursor);
   const sorted=result.blobs.filter(x=>/^journal\/(smile|hearts|reply|blush|pact)-/.test(x.pathname))
     .map(x=>({kind:x.pathname.slice(8).split('-')[0],time:+new Date(x.uploadedAt),path:x.pathname}))
     .sort((a,b)=>b.time-a.time);
@@ -92,10 +98,15 @@ async function recent() {
 }
 
 // Activity carries only fixed codes. No user input, message text, IP or device ID.
-const validEvents=new Set(["page_hello","page_question","page_lucky","page_tease","page_deny","page_guilty","page_notes","page_secret","page_poem","page_fold","page_blush","page_compliments","page_thanks","page_myrule","page_pinksky","page_sunquote","page_coldcoffee","page_quietseat","page_finale","page_honestpage","page_aprayer","page_threemonths","page_jar","page_pact","page_scratchpage","page_wish","page_midnight","page_envelope","page_letter2","page_end","page_little","page_more","page_beside","page_flutter","page_queries","page_embrace","page_drafts","page_firstdate","page_clinic","page_lunar","page_interview","page_emergency","page_future","page_shelter","page_brave","play_piano","pause_piano","end_piano","play_icarrus","pause_icarrus","end_icarrus","play_beani","pause_beani","end_beani","play_alfaaz","pause_alfaaz","end_alfaaz","play_baby","pause_baby","end_baby","play_wildflower","pause_wildflower","end_wildflower","play_thousand","pause_thousand","end_thousand","play_watch","pause_watch","end_watch","play_yours","pause_yours","end_yours","play_night","pause_night","end_night","play_him","pause_him","end_him","play_ethereal","pause_ethereal","end_ethereal","play_kashish","pause_kashish","end_kashish","play_thislove","pause_thislove","end_thislove","play_summertime","pause_summertime","end_summertime","play_bairan","pause_bairan","end_bairan","play_apocalypse","pause_apocalypse","end_apocalypse","play_golden", "pause_golden", "end_golden", "play_evergreen", "pause_evergreen", "end_evergreen","start","back","lock","menu","close","count","skip","replay","sunset","flap","folded","another","scratch","scratch_tap","scratch_start","butterfly","hug","moon","question","redo","last","alarm","unfold","choice","blushing","nextcard","prevcard","returning","reveal","star_1","star_2","star_3","star_4","star_5","heart_1","heart_2","heart_3","heart_4","heart_5","heart_6","heart_7","heart_8","heart_9","heart_10","heart_11","heart_12","heart_13","heart_14","heart_15","heart_16","heart_17","heart_18","heart_19","heart_20","heart_21","heart_22","heart_23","heart_24","heart_25","heart_26","heart_27","heart_28","heart_29","heart_30","heart_31","note_1","note_2","note_3"]);
+const validEvents=new Set(["page_hello","page_question","page_lucky","page_tease","page_deny","page_guilty","page_notes","page_secret","page_poem","page_fold","page_blush","page_compliments","page_thanks","page_myrule","page_pinksky","page_coldcoffee","page_quietseat","page_finale","page_sunquote","page_honestpage","page_aprayer","page_threemonths","page_jar","page_pact","page_scratchpage","page_wish","page_midnight","page_envelope","page_letter2","page_end","page_little","page_more","page_beside","page_flutter","page_queries","page_embrace","page_drafts","page_firstdate","page_clinic","page_lunar","page_interview","page_emergency","page_future","page_shelter","page_brave","play_piano","pause_piano","end_piano","play_icarrus","pause_icarrus","end_icarrus","play_beani","pause_beani","end_beani","play_alfaaz","pause_alfaaz","end_alfaaz","play_baby","pause_baby","end_baby","play_wildflower","pause_wildflower","end_wildflower","play_thousand","pause_thousand","end_thousand","play_watch","pause_watch","end_watch","play_yours","pause_yours","end_yours","play_night","pause_night","end_night","play_him","pause_him","end_him","play_ethereal","pause_ethereal","end_ethereal","play_kashish","pause_kashish","end_kashish","play_thislove","pause_thislove","end_thislove","play_summertime","pause_summertime","end_summertime","play_bairan","pause_bairan","end_bairan","play_golden","pause_golden","end_golden","play_evergreen","pause_evergreen","end_evergreen","play_apocalypse","pause_apocalypse","end_apocalypse","start","back","lock","menu","close","count","skip","replay","sunset","flap","folded","another","scratch_start","scratch","scratch_tap","butterfly","hug","moon","question","redo","last","alarm","unfold","choice","blushing","nextcard","prevcard","returning","reveal","star_1","star_2","star_3","star_4","star_5","heart_1","heart_2","heart_3","heart_4","heart_5","heart_6","heart_7","heart_8","heart_9","heart_10","heart_11","heart_12","heart_13","heart_14","heart_15","heart_16","heart_17","heart_18","heart_19","heart_20","heart_21","heart_22","heart_23","heart_24","heart_25","heart_26","heart_27","heart_28","heart_29","heart_30","heart_31","note_1","note_2","note_3","page_pretend","page_inklive","page_littletruths","page_throughmyeyes","page_savedpage","page_pockets","page_pulse","page_forehead","page_notice","page_confide","page_constellation","page_futurepage","page_openwhen","page_timeline3","page_flowers","page_promises","page_midnighthug","page_ourwish","page_lifetime","page_glimpse","page_lovelex","page_secretink","page_rosy","page_holdtime","page_somedays","page_lovekeys","page_ourorbit","page_goldband","page_infinityg","page_lastwish","bookmark_resume","bookmark_restart","ink_replay","ink_show","candle_on","candle_off","dua_visible","postcard_visible","ending_visible","postcard_request","coffee_answer","pulse_touch","forehead_touch","midnighthug_touch","constellation_star","orbit_star","time_stop","time_resume","box_open","box_close","word_prev","word_next","rosy_next","rosy_response","love_next","love_prev","infinity_auto","infinity_done","secretink_start","secretink_reveal","secretink_button","slip_1_open","slip_2_open","slip_3_open","slip_4_open","slip_5_open","truth_1_open","truth_2_open","truth_3_open","fold_confide_1_open","fold_futurepage_1_open","fold_openwhen_1_open","fold_openwhen_2_open","fold_openwhen_3_open","fold_openwhen_4_open","fold_openwhen_5_open","fold_timeline3_1_open","fold_timeline3_2_open","fold_timeline3_3_open","fold_promises_1_open","fold_promises_2_open","fold_promises_3_open","fold_finale_1_open","slip_1_close","slip_2_close","slip_3_close","slip_4_close","slip_5_close","truth_1_close","truth_2_close","truth_3_close","fold_confide_1_close","fold_futurepage_1_close","fold_openwhen_1_close","fold_openwhen_2_close","fold_openwhen_3_close","fold_openwhen_4_close","fold_openwhen_5_close","fold_timeline3_1_close","fold_timeline3_2_close","fold_timeline3_3_close","fold_promises_1_close","fold_promises_2_close","fold_promises_3_close","fold_finale_1_close","notice_pick_1","flowers_pick_1","notice_pick_2","flowers_pick_2","notice_pick_3","flowers_pick_3","go_hello","go_question","go_lucky","go_tease","go_deny","go_guilty","go_notes","go_secret","go_poem","go_fold","go_blush","go_compliments","go_thanks","go_myrule","go_pinksky","go_coldcoffee","go_quietseat","go_finale","go_sunquote","go_honestpage","go_aprayer","go_threemonths","go_jar","go_pact","go_scratchpage","go_wish","go_midnight","go_envelope","go_letter2","go_end","go_little","go_more","go_beside","go_flutter","go_queries","go_embrace","go_drafts","go_firstdate","go_clinic","go_lunar","go_interview","go_emergency","go_future","go_shelter","go_brave","song_piano","song_icarrus","song_beani","song_alfaaz","song_baby","song_wildflower","song_thousand","song_watch","song_yours","song_night","song_him","song_ethereal","song_kashish","song_thislove","song_summertime","song_bairan","song_golden","song_evergreen","song_apocalypse","go_pretend","go_inklive","go_littletruths","go_throughmyeyes","go_savedpage","go_pockets","go_pulse","go_forehead","go_notice","go_confide","go_constellation","go_futurepage","go_openwhen","go_timeline3","go_flowers","go_promises","go_midnighthug","go_ourwish","go_lifetime","go_glimpse","go_lovelex","go_secretink","go_rosy","go_holdtime","go_somedays","go_lovekeys","go_ourorbit","go_goldband","go_infinityg","go_lastwish","paper_tap","press_smile","press_hearts","press_send_pact","press_send_reply","press_send_blush","signature_start","signature_again","signature_erase","scratch_stroke","scratch_half","music_play","music_pause","follow_press","retry_press","plan_toggle","hug_release","infinity_trace","secretink_stroke","wish_preview","swipe_next","swipe_prev","star_point_1","star_point_2","star_point_3","star_point_4","star_point_5","star_point_6","orbit_point_1","question_1","orbit_point_2","question_2","orbit_point_3","question_3","orbit_point_4","question_4","orbit_point_5","question_5"]);
 const uidPattern=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
-async function recordEvent(id,code) {
- const name='journal/action-'+code+'-'+id+'.json';
+function validSource(value){
+ return typeof value==='string'&&(value==='journal'||validEvents.has('page_'+value));
+}
+async function recordEvent(id,code,at,source) {
+ // Keep retries idempotent. Older clients can still send and read the original format.
+ const stamp=at===undefined?'':at+'-'+source+'-';
+ const name='journal/action-'+code+'-'+stamp+id+'.json';
  const db=await storage();
  try{await db.put(name,'{}',{...options,allowOverwrite:false,ttlDays:30})}
  catch(err){
@@ -110,13 +121,17 @@ async function historyPage(after) {
  do {
   const group=await db.list({prefix:'journal/',limit:1000,...(cursor?{cursor}:{})});
   for(const item of group.blobs){
-   const found=/^journal\/(?:(action)-([a-z0-9_]+)|(smile|hearts|reply|blush|pact))-([a-f0-9-]+)\.json$/i.exec(item.pathname);
-   if(!found||!uidPattern.test(found[4])||(found[1]&&!validEvents.has(found[2])))continue;
-   const time=+new Date(item.uploadedAt);
+   const found=/^journal\/(?:(action)-([a-z0-9_]+)(?:-(\d{13})-([a-z0-9_]+))?|(smile|hearts|reply|blush|pact))-([a-f0-9-]+)\.json$/i.exec(item.pathname);
+   if(!found||!uidPattern.test(found[6])||(found[1]&&!validEvents.has(found[2]))||(found[4]&&!validSource(found[4])))continue;
+   const receivedAt=+new Date(item.uploadedAt);
+   if(!Number.isFinite(receivedAt)||receivedAt<since)continue;
+   // Use receipt time if the phone clock drifted or the network stalled.
+   const at=Number(found[3]), timed=!!found[3]&&Math.abs(receivedAt-at)<300000;
+   const time=timed?at:receivedAt;
    if(!Number.isFinite(time)||time<since)continue;
    const key=item.pathname.slice(8,-5);
    if(after&&(time>after.time||(time===after.time&&key>=after.key)))continue;
-   rows.push({kind:found[1]||found[3],code:found[2],key,time});
+   rows.push({kind:found[1]||found[5],code:found[2],key,time,source:found[4],receivedAt,timed});
   }
   cursor=group.hasMore?group.cursor:null;
  }while(cursor);
@@ -153,8 +168,10 @@ module.exports=async function(req,res){
     if(action==='activity'){
       if(Date.now()<releasedAt)return fail(423);
       if(!authorized(req.headers.authorization,cfg.sender))return fail(403);
-      if(req.body.consent!==true||typeof id!=='string'||!uidPattern.test(id)||!validEvents.has(req.body.code)||Object.keys(req.body).some(k=>!['action','code','id','consent'].includes(k)))return fail(400);
-      await recordEvent(id,req.body.code);
+      if(req.body.consent!==true||typeof id!=='string'||!uidPattern.test(id)||!validEvents.has(req.body.code)||Object.keys(req.body).some(k=>!['action','code','id','consent','at','source'].includes(k)))return fail(400);
+      const {at,source}=req.body;
+      if((at!==undefined||source!==undefined)&&(!validSource(source)||!Number.isSafeInteger(at)||at<1000000000000||at>9999999999999))return fail(400);
+      await recordEvent(id,req.body.code,at,source);
       return ok();
     }
     if(action==='react'){
@@ -172,7 +189,7 @@ module.exports=async function(req,res){
     if(!authorized(req.headers.authorization,cfg.owner))return fail(403);
     if(action==='history'){
       const after=req.body.after;
-      if(after!=null&&(!Number.isSafeInteger(after.time)||typeof after.key!=='string'||!/^[a-z0-9_-]{1,96}$/.test(after.key)))return fail(400);
+      if(after!=null&&(!Number.isSafeInteger(after.time)||typeof after.key!=='string'||!/^[a-z0-9_-]{1,160}$/.test(after.key)))return fail(400);
       return ok(await historyPage(after));
     }
     if(action==='status'){
