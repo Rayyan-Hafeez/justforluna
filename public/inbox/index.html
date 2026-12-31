@@ -117,7 +117,7 @@ time{font-size:.85rem;text-align:right;color:#6c513d}
 .extras{padding:10px 0}
 #journalLog .extras>button{margin:2px}
 #journalLog .extras small,#journalLog li button.pinOne{font:13px/1.4 system-ui;color:#705340}
-#journalLog li button.pinOne{grid-column:2/-1;justify-self:start}
+#journalLog li button.singlePDF{grid-column:2/-1;justify-self:start;min-height:44px;padding:.6rem 1rem;color:white;background:#a62036;border-radius:9px;font:600 14px system-ui}#journalLog li button.pinOne{grid-column:2/-1;justify-self:start}
 #journalLog #showPins[aria-pressed=true],#journalLog .pinOne[aria-pressed=true]{background:#fae4cc;color:#85212e}
 #journalLog .extras small{display:block;margin:5px 0}
 #summaryBox{border-block:1px dashed #c69775;margin-top:12px;padding:10px 0}
@@ -172,6 +172,7 @@ time{font-size:.85rem;text-align:right;color:#6c513d}
  <div class="logCount"><span id="logAmount" role="status"></span><select id="logOrder" aria-label="Sort history"><option value="new">Newest first</option><option value="old">Oldest first</option></select></div>
  <p id="categoryHint"></p>
  <button type="button" id="logAll" hidden>Load all 30 days</button>
+ <div class="extras"><button id="archiveAll" type="button">Download all available entries</button><small>Private JSON file · Includes all dates and categories still available, even if filtered. Keep this copy secure.</small><p role="status" id="archiveNote"></p></div>
  <p id="logNotice" role="status"></p>
  <dialog id="pactView" aria-labelledby="pactName">
  <div class="pactTitle"><h2 id="pactName">Our <i>2027 pact</i></h2><button type="button" id="pactClose" aria-label="Close signed pact">×</button></div>
@@ -318,7 +319,7 @@ function isPress(e){
 function signedEvent(e){return e.kind==='pact'||['signature_start','signature_again','signature_erase','press_send_pact'].includes(e.code)}
 function describe(e){
  const sent=e.kind!=='action',code=e.code||'';
- return {day:calendarDay(e.time),title:sent?sentLabels[e.kind]:activityNames[code],type:sent?'sent':code.startsWith('page_')?'page':/^(play|pause|end|song)_/.test(code)||['menu','close','music_play','music_pause','follow_press'].includes(code)?'music':'tap',...e}
+ return {day:calendarDay(e.time),title:e.kind==='reply'&&e.value==='Yes, a little date ♡'?'A little date ♡':sent?sentLabels[e.kind]:activityNames[code],type:sent?'sent':code.startsWith('page_')?'page':/^(play|pause|end|song)_/.test(code)||['menu','close','music_play','music_pause','follow_press'].includes(code)?'music':'tap',...e}
 }
 const diaryFilters={"notes":["page_pretend","page_inklive","page_littletruths","ink_replay","ink_show","slip_1_open","slip_2_open","slip_3_open","slip_4_open","slip_5_open","truth_1_open","truth_2_open","truth_3_open","slip_1_close","slip_2_close","slip_3_close","slip_4_close","slip_5_close","truth_1_close","truth_2_close","truth_3_close"],"ending":["page_throughmyeyes","page_lastwish","dua_visible","postcard_visible","ending_visible","postcard_request"],"postcard":["postcard_visible","postcard_request"],"controls":["page_savedpage","bookmark_resume","bookmark_restart","candle_on","candle_off"],"surprises":["page_little","page_more","page_beside","page_flutter","page_queries","page_embrace","page_drafts","page_firstdate","page_clinic","page_lunar","page_interview","page_emergency","page_future","page_shelter","page_brave","butterfly","hug","moon","question","redo","last","alarm","unfold","nextcard","prevcard","returning"],"pockets":["page_pockets","page_pulse","page_forehead","page_notice","page_confide","page_constellation","page_futurepage","page_openwhen","page_timeline3","page_flowers","page_promises","page_midnighthug","page_ourwish","page_lifetime","pulse_touch","forehead_touch","midnighthug_touch","constellation_star","fold_confide_1_open","fold_futurepage_1_open","fold_openwhen_1_open","fold_openwhen_2_open","fold_openwhen_3_open","fold_openwhen_4_open","fold_openwhen_5_open","fold_timeline3_1_open","fold_timeline3_2_open","fold_timeline3_3_open","fold_promises_1_open","fold_promises_2_open","fold_promises_3_open","fold_confide_1_close","fold_futurepage_1_close","fold_openwhen_1_close","fold_openwhen_2_close","fold_openwhen_3_close","fold_openwhen_4_close","fold_openwhen_5_close","fold_timeline3_1_close","fold_timeline3_2_close","fold_timeline3_3_close","fold_promises_1_close","fold_promises_2_close","fold_promises_3_close","notice_pick_1","flowers_pick_1","notice_pick_2","flowers_pick_2","notice_pick_3","flowers_pick_3"],"forever":["page_glimpse","page_lovelex","page_secretink","page_rosy","page_holdtime","page_somedays","page_lovekeys","page_ourorbit","page_goldband","page_infinityg","orbit_star","time_stop","time_resume","box_open","box_close","word_prev","word_next","rosy_next","rosy_response","love_next","love_prev","infinity_auto","infinity_done","secretink_start","secretink_reveal","secretink_button"]};
 function filterHistory(rows,day,type,order){
@@ -550,6 +551,23 @@ function makeDiary(root,read){
     }else if(e.kind==='reply'||e.kind==='blush'){
       const p=node('p',e.kind==='reply'?e.value:['Maybe a little…','Shut up, Rayyan!','Absolutely not.'][e.value]);p.dir='auto';li.append(p)
     }
+    if(Object.hasOwn(sentLabels,e.kind)){
+     const button=node('button','Download PDF ↓');
+     button.className='singlePDF';button.type='button';
+     button.setAttribute('aria-label','Download PDF · '+e.title+' · '+clockTime(e.time));
+     button.onclick=async()=>{
+      button.disabled=true;button.textContent='Preparing…';
+      try{
+       const pdf=await memoryPDF([e]);
+       const a=node('a');a.href=URL.createObjectURL(pdf);
+       a.download='Luna-'+e.day+'-'+e.kind+'-'+e.time+'.pdf';
+       document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+       button.textContent='Download PDF ↓';
+      }catch{button.textContent='Retry PDF download'}
+      finally{button.disabled=false}
+     };
+     li.append(button)
+    }
     pinMoment(li,e);list.append(li)
    }
   }
@@ -590,11 +608,33 @@ function makeDiary(root,read){
  for(const tab of shortcuts)tab.onclick=()=>{onlyPins=false;kind.value=kind.value===tab.dataset.filter?'':tab.dataset.filter;paint()};
  for(const input of [kind,day,sort])input.onchange=()=>{if(input===kind)onlyPins=false;paint()};
  more.onclick=()=>load(true);el('logUpdate').onclick=()=>load();
- save.onclick=()=>{
-  if(loading||!filtered.length)return;
-  const payload=filtered.map(({title,time,day,type,code,kind,source,timed,receivedAt,value,terms})=>({day,timePKT:clockTime(time),utc:new Date(time).toISOString(),timeBasis:timed?'action':'receipt',receivedUTC:new Date(receivedAt||time).toISOString(),page:originatingPage(source),source,type,kind,code,title,value,terms}));
-  const a=node('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));a.download='private-diary-'+(day.value||'all-dates')+'.json';
+ function downloadHistory(entries,name){
+  const payload=entries.map(({title,time,day,type,code,kind,source,timed,receivedAt,value,terms})=>({day,timePKT:clockTime(time),utc:new Date(time).toISOString(),timeBasis:timed?'action':'receipt',receivedUTC:new Date(receivedAt||time).toISOString(),page:originatingPage(source),source,type,kind,code,title,value,terms}));
+  const a=node('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));a.download='private-diary-'+name+'.json';
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+ };
+
+ save.onclick=()=>{if(!loading&&filtered.length)downloadHistory(filtered,day.value||'all-dates')};
+ const archive=el('archiveAll'),report=el('archiveNote');
+ archive.onclick=async()=>{
+  if(exporting)return;
+  exporting=true;archive.disabled=true;book.disabled=true;
+  const entries=[],keys=new Set(),seen=new Set();
+  let after=null;
+  try{
+   do{
+    const token=JSON.stringify(after);
+    if(seen.has(token))throw Error();
+    seen.add(token);
+    const page=await read(after);
+    for(const e of page.events)if(!keys.has(e.key)){keys.add(e.key);entries.push(describe(e))}
+    report.textContent='Gathering entries · '+entries.length;
+    after=page.after;
+   }while(after);
+   if(entries.length)downloadHistory(entries,'all-'+calendarDay(Date.now()));
+   report.textContent=entries.length?'Prepared '+entries.length+' entries.':'No entries yet.';
+  }catch{report.textContent='Could not load every page. Please retry.'}
+  finally{exporting=false;archive.disabled=false;book.disabled=false}
  };
  return {load,ready:()=>hasLoaded};
 }
