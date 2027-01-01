@@ -172,7 +172,10 @@ time{font-size:.85rem;text-align:right;color:#6c513d}
  <div class="logCount"><span id="logAmount" role="status"></span><select id="logOrder" aria-label="Sort history"><option value="new">Newest first</option><option value="old">Oldest first</option></select></div>
  <p id="categoryHint"></p>
  <button type="button" id="logAll" hidden>Load all 30 days</button>
- <div class="extras"><button id="archiveAll" type="button">Download all available entries</button><small>Private JSON file · Includes all dates and categories still available, even if filtered. Keep this copy secure.</small><p role="status" id="archiveNote"></p></div>
+ <div class="extras"><button id="archiveAll" type="button">Download all entries · PDF</button>
+<small>All available dates and categories, including shared activity, replies and signatures. Filters don’t affect this download.</small>
+<button id="archiveJSON" type="button">Save a JSON backup</button>
+<small>Records expire after 30 days. Downloads leave the inbox unchanged. Keep your copies private.</small><p role="status" id="archiveNote"></p></div>
  <p id="logNotice" role="status"></p>
  <dialog id="pactView" aria-labelledby="pactName">
  <div class="pactTitle"><h2 id="pactName">Our <i>2027 pact</i></h2><button type="button" id="pactClose" aria-label="Close signed pact">×</button></div>
@@ -181,7 +184,7 @@ time{font-size:.85rem;text-align:right;color:#6c513d}
  <figure><img id="pactInk" alt="Drawing sent with this pact" width="480" height="160"><figcaption>Shared signature</figcaption></figure>
 </dialog><div id="logDays"></div>
  <button id="logMore" type="button" hidden>Load older entries</button>
- <div class="logFooter"><button type="button" id="logSave">Save history</button><small>Downloads the displayed records as a private JSON file.</small></div>
+ <div class="logFooter"><button type="button" id="logSave">Save filtered JSON</button><small>Downloads the displayed records as a private JSON file.</small></div>
 </section>
   <p id="ios" hidden>On an iPhone or iPad, open this page in Safari. Tap Share, then Add to Home Screen. Launch it from the new icon to enable alerts. If asked, paste the private setup link again.</p>
   <p>Get a notification for each smile, heart, reply, blush answer or signed pact sent to you. Open this inbox to see the details.</p>
@@ -430,7 +433,7 @@ function makeDiary(root,read){
   }catch{state.textContent='Couldn’t make the complete book. Please try again.'}
   finally{book.disabled=false;exporting=false}
  };
- async function memoryPDF(items){
+ async function memoryPDF(items,history=false){
   const canvas=node('canvas');canvas.width=1080;canvas.height=1528;
   const g=canvas.getContext('2d'),pages=[];
   let y=0;
@@ -441,9 +444,9 @@ function makeDiary(root,read){
    g.fillStyle='#fff9ec';g.fillRect(0,0,1080,1528);
    g.strokeStyle='#c79673';g.lineWidth=2;g.strokeRect(44,44,992,1440);
    line('R   ♡   S      /      P R I V A T E',100,122,'23px sans-serif','#992338');
-   line('Moments with Luna',96,209,'italic 70px Georgia,serif','#982237');
+   line(history?'Private inbox history':'Moments with Luna',96,209,'italic 70px Georgia,serif','#982237');
    line('Pakistan time   ·   '+fullDay(items[0].day)+'   —   '+fullDay(items.at(-1).day),100,262,'25px sans-serif');
-   line('With love, Rayyan ..',100,1430,'italic 32px Georgia,serif','#982237');
+   line(history?items.length+' entries   ·   All available dates':'With love, Rayyan ..',100,1430,'italic 32px Georgia,serif','#982237');
    line(String(pages.length+1).padStart(2,'0'),924,1430,'26px serif');
    y=326
   }
@@ -452,7 +455,7 @@ function makeDiary(root,read){
    if(!jpeg)throw Error();pages.push(jpeg)
   }
   start();
-  for(const e of items){
+  for(const [number,e] of items.entries()){
    const message=e.kind==='pact'?(e.terms||[]).join('\n'):e.kind==='reply'?e.value:e.kind==='blush'?['Maybe a little…','Shut up, Rayyan!','Absolutely not.'][e.value]:'';
    const lines=[];g.font='34px Georgia,serif';
    if(message)for(const part of message.split('\n')){
@@ -468,10 +471,15 @@ function makeDiary(root,read){
    }
    const heading=()=>{
     g.fillStyle='#dec5ac';g.fillRect(100,y,876,2);
-    line(e.title,100,y+52,'bold 35px Georgia,serif','#982237');
-    line(fullDay(e.day)+'   ·   '+clockTime(e.time),100,y+93,'25px sans-serif','#765849');y+=145
+    const title=e.title||e.code||e.kind;
+    line(history?(number+1)+'.  '+title:title,100,y+52,'bold 35px Georgia,serif','#982237');
+    let clock=clockTime(e.time);
+    if(history)clock=clock.replace(/(\d{2})(\D+)$/,'$1.'+String(new Date(e.time).getMilliseconds()).padStart(3,'0')+'$2');
+    const origin=originatingPage(e.source);
+    const detail=history?'   ·   '+(e.timed?'Shared time':'Received')+(origin?'   ·   '+origin:''):'';
+    line(fullDay(e.day)+'   ·   '+clock+detail,100,y+93,'25px sans-serif','#765849');y+=145
    };
-   if(y+Math.min(1010,145+lines.length*47+(e.kind==='pact'?246:0))>1360){await finish();start()}
+   if(y>326&&y+145+lines.length*47+(e.kind==='pact'?246:0)>1360){await finish();start()}
    heading();
    for(const t of lines){
     if(y>1330){await finish();start();heading()}
@@ -615,10 +623,12 @@ function makeDiary(root,read){
  };
 
  save.onclick=()=>{if(!loading&&filtered.length)downloadHistory(filtered,day.value||'all-dates')};
- const archive=el('archiveAll'),report=el('archiveNote');
- archive.onclick=async()=>{
+ const archive=el('archiveAll'),backup=el('archiveJSON'),report=el('archiveNote');
+ archive.onclick=()=>exportHistory(true);
+ backup.onclick=()=>exportHistory(false);
+ async function exportHistory(asPdf){
   if(exporting)return;
-  exporting=true;archive.disabled=true;book.disabled=true;
+  exporting=true;archive.disabled=backup.disabled=book.disabled=true;
   const entries=[],keys=new Set(),seen=new Set();
   let after=null;
   try{
@@ -631,10 +641,18 @@ function makeDiary(root,read){
     report.textContent='Gathering entries · '+entries.length;
     after=page.after;
    }while(after);
-   if(entries.length)downloadHistory(entries,'all-'+calendarDay(Date.now()));
+   if(entries.length&&asPdf){
+    entries.sort((a,b)=>a.time-b.time||a.key.localeCompare(b.key));
+    report.textContent='Creating a PDF of '+entries.length+' entries…';
+    const pdf=await memoryPDF(entries,true);
+    const a=node('a');
+    a.download='Luna-full-history-'+new Date().toISOString().replace(/[:.]/g,'-')+'.pdf';
+    a.href=URL.createObjectURL(pdf);document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+   }else if(entries.length)downloadHistory(entries,'all-'+calendarDay(Date.now()));
    report.textContent=entries.length?'Prepared '+entries.length+' entries.':'No entries yet.';
-  }catch{report.textContent='Could not load every page. Please retry.'}
-  finally{exporting=false;archive.disabled=false;book.disabled=false}
+  }catch{report.textContent='Couldn’t prepare a complete download. Please retry. Your records are unchanged.'}
+  finally{exporting=false;archive.disabled=backup.disabled=book.disabled=false}
  };
  return {load,ready:()=>hasLoaded};
 }
